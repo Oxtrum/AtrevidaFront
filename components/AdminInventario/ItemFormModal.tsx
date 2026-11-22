@@ -16,11 +16,13 @@ import {
 import type { ImagenSeleccion } from '@/components/AdminConfig';
 import { CustomSelect } from '@/components/Custom/CustomSelectAdmin';
 import { toast } from '@/components/Shared/Toast';
+import { ApiError } from '@/lib/api/client';
 import {
   actualizarInventarioItem,
   ajustarInventario,
   crearInventarioItem,
   eliminarImagenInventario,
+  getInventarioItems,
   subirImagenInventario,
 } from '@/lib/api/inventario';
 import { useLocales } from '@/lib/hooks/useLocales';
@@ -82,6 +84,18 @@ const toNumber = (v: string) => Number(v.replace(',', '.'));
 const MOTIVO_STOCK_INICIAL = 'Inventario inicial';
 
 const SIN_CAMBIO_IMAGEN: ImagenSeleccion = { blob: null, quitar: false };
+
+const normalizarNombre = (s: string) => s.trim().toLowerCase();
+
+/** El backend rechaza con 409 un nombre ya usado: el ítem es único y su stock se lleva por local. */
+const esNombreDuplicado = (err: unknown) =>
+  err instanceof ApiError && err.status === 409 && err.message.toLowerCase().includes('ya existe un item activo');
+
+/** Busca el ítem activo que ya usa ese nombre (misma comparación que el backend). */
+async function buscarItemPorNombre(nombre: string): Promise<InventarioItem | null> {
+  const candidatos = await getInventarioItems({ q: nombre.trim(), activo: true });
+  return candidatos.find((c) => normalizarNombre(c.nombre) === normalizarNombre(nombre)) ?? null;
+}
 
 type LocalOpcion = { id: number; nombre: string };
 
@@ -206,28 +220,49 @@ export function ItemFormModal({ isOpen, item, categorias, moneda, onClose, onSav
       stock_minimo: toNumber(form.stock_minimo || '0'),
     };
 
+    const stockInicial = item ? 0 : toNumber(form.stock_inicial || '0');
+
     try {
       let itemId: number;
+      // Ítem que ya existía con ese nombre: el ítem es único y su stock va por local, así que
+      // "crearlo para otro local" es cargarle el stock inicial en ese local.
+      let existente: InventarioItem | null = null;
       if (item) {
         await actualizarInventarioItem(item.id, payload);
         itemId = item.id;
       } else {
-        itemId = (await crearInventarioItem(payload)).id;
+        try {
+          itemId = (await crearInventarioItem(payload)).id;
+        } catch (err) {
+          if (!esNombreDuplicado(err)) throw err;
+          existente = await buscarItemPorNombre(payload.nombre);
+          if (!existente) throw err;
+          if (!(stockInicial > 0) || !form.local_inicial) {
+            throw new Error(
+              `"${existente.nombre}" (${existente.codigo}) ya existe en el catálogo. Para tenerlo en otro local, ` +
+                'indica el stock inicial y elige ese local: se cargará al ítem existente.',
+            );
+          }
+          itemId = existente.id;
+        }
       }
 
       // La imagen va después de guardar el ítem (necesita su id). Si falla, el ítem ya quedó guardado.
+      // Al reutilizar un ítem existente no se toca su imagen.
       let imagenError: string | null = null;
-      try {
-        if (imagen.blob) await subirImagenInventario(itemId, imagen.blob);
-        else if (imagen.quitar && item?.imagen_url) await eliminarImagenInventario(itemId);
-      } catch (err) {
-        imagenError = err instanceof Error ? err.message : 'error desconocido';
+      if (!existente) {
+        try {
+          if (imagen.blob) await subirImagenInventario(itemId, imagen.blob);
+          else if (imagen.quitar && item?.imagen_url) await eliminarImagenInventario(itemId);
+        } catch (err) {
+          imagenError = err instanceof Error ? err.message : 'error desconocido';
+        }
       }
 
       // El stock inicial es un ajuste positivo por local (queda en el kardex). Igual que la imagen: si falla,
       // el ítem ya existe y se avisa en qué locales faltó para cargarlo con "Ajustar stock".
       const sinStock: string[] = [];
-      const stockInicial = item ? 0 : toNumber(form.stock_inicial || '0');
+      const destinosNombres: string[] = [];
       if (stockInicial > 0) {
         const destinos = form.local_inicial ? locales.filter((l) => String(l.id) === form.local_inicial) : locales;
         for (const local of destinos) {
@@ -239,6 +274,7 @@ export function ItemFormModal({ isOpen, item, categorias, moneda, onClose, onSav
               cantidad: stockInicial,
               motivo: MOTIVO_STOCK_INICIAL,
             });
+            destinosNombres.push(local.nombre);
           } catch {
             sinStock.push(local.nombre);
           }
@@ -250,7 +286,16 @@ export function ItemFormModal({ isOpen, item, categorias, moneda, onClose, onSav
         ...(imagenError ? [`la imagen no se pudo guardar: ${imagenError}`] : []),
         ...(sinStock.length ? [`el stock inicial no se registró en ${sinStock.join(', ')}; cárgalo con "Ajustar stock"`] : []),
       ];
-      if (avisos.length) toast.error(`Ítem guardado, pero ${avisos.join('; ')}`);
+      if (existente) {
+        if (destinosNombres.length === 0) {
+          throw new Error(
+            `"${existente.nombre}" ya existe, pero no se pudo cargar el stock en ${sinStock.join(', ')}; inténtalo con "Ajustar stock"`,
+          );
+        }
+        toast.success(
+          `"${existente.nombre}" ya existía (${existente.codigo}): se cargaron ${stockInicial} ${sufijoUnidad} en ${destinosNombres.join(', ')}`,
+        );
+      } else if (avisos.length) toast.error(`Ítem guardado, pero ${avisos.join('; ')}`);
       else toast.success(item ? 'Ítem actualizado' : 'Ítem creado');
       onSaved();
       onClose();
