@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getInsumosServicio, guardarInsumosServicio } from '@/lib/api/inventario';
-import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
-import { useInventarioItems } from '@/lib/hooks/useInventarioItems';
 import { LineItemsEditor, newLine, parsePositive } from './LineItemsEditor';
 import type { ItemLine } from './LineItemsEditor';
 
-const ACTIVE_ITEMS = { activo: true, por_local: true } as const;
+/** El catálogo llega por páginas desde el selector de cada línea; aquí no se carga nada por adelantado. */
+const SIN_ITEMS: never[] = [];
 
 export interface InsumosEditorHandle {
   /** Devuelve un mensaje de error de validación, o null si está listo para guardar. */
@@ -29,13 +28,11 @@ interface InsumosEditorProps {
  * padre vía `onReady` para guardarse junto con el servicio (PUT /servicios/:id/insumos).
  */
 export function InsumosEditor({ servicioId, localId, localName, onReady }: InsumosEditorProps) {
-  const [busquedaItem, setBusquedaItem] = useState('');
-  const busquedaAplicada = useDebouncedValue(busquedaItem.trim());
-  const puedeBuscar = localId !== undefined && busquedaAplicada.length >= 2;
-  const { items } = useInventarioItems(
-    { ...ACTIVE_ITEMS, local_id: localId, q: puedeBuscar ? busquedaAplicada : undefined },
-    puedeBuscar,
-  );
+  const remoteItems = useMemo(() => ({
+    filtros: { activo: true, por_local: true, local_id: localId },
+    disabled: localId === undefined,
+    disabledHint: 'Elige primero el local del servicio',
+  }), [localId]);
   const [lines, setLines] = useState<ItemLine[]>([]);
   const [loadedFor, setLoadedFor] = useState<number | null | undefined>(undefined);
 
@@ -82,15 +79,14 @@ export function InsumosEditor({ servicioId, localId, localName, onReady }: Insum
   return (
     <LineItemsEditor
       lines={lines}
-      items={items}
+      items={SIN_ITEMS}
       onChange={setLines}
       quantityLabel="Cantidad por sesión"
       quantityPlaceholder="Variable"
       addLabel="Agregar insumo"
       emptyHint="Este servicio todavía no tiene insumos. Agrega los que usa en cada sesión y se cargarán solos al registrar la atención."
       footerHint="Deja la cantidad vacía si el uso varía: el insumo aparecerá en la atención para que escribas cuánto se usó, y no se reservará stock de antemano."
-      onItemSearchChange={setBusquedaItem}
-      itemSearchMinChars={2}
+      remoteItems={remoteItems}
       itemLocalName={localName}
     />
   );

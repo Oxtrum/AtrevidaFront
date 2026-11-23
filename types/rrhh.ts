@@ -165,6 +165,8 @@ export type PeriodoReporte = 'semanal' | 'quincenal' | 'mensual';
 
 export interface PersonalAtenciones {
   posicion: number;
+  /** "e<id>" o "n<nombre>"; se pasa como `persona` a los reportes de servicios y atenciones. */
+  persona_clave: string;
   /** null = se escribió un nombre que no está en Empleados. */
   empleado_id: number | null;
   nombre: string;
@@ -226,4 +228,46 @@ export interface ReporteAtencionesRRHH {
   hasta_anterior: string;
   general: ReporteAtencionesBloque;
   locales: ReporteAtencionesBloque[];
+}
+
+/** Un servicio que realizó una persona en el periodo y cuántas veces (una fila por persona y servicio). */
+export interface ServicioPersonal {
+  persona_clave: string;
+  empleado_id: number | null;
+  nombre: string;
+  cargo?: string | null;
+  locales: string;
+  /** "s:<servicio>" sin mayúsculas ni tildes, o "x" si la reserva no tenía servicio. */
+  servicio_clave: string;
+  /** Vacío = la reserva no tenía servicio. */
+  servicio: string;
+  cantidad: number;
+  /** Atenciones de la persona en el periodo, de todos sus servicios. */
+  total_persona: number;
+  /** % de las atenciones de la persona que fueron este servicio. */
+  participacion_pct: number;
+  cantidad_anterior: number;
+  /** null = no lo realizó en el periodo anterior. */
+  variacion_pct: number | null;
+  clientes_distintos: number;
+  minutos_atendidos: number;
+  duracion_promedio_min: number;
+  ultima_atencion: string;
+}
+
+/** Una atención de la persona con su reserva, cliente y servicio. */
+export interface AtencionPersona {
+  atencion_id: number;
+  reserva_id: number;
+  fecha: string;
+  hora_inicio: string | null;
+  hora_fin: string | null;
+  minutos: number | null;
+  cliente_id: number | null;
+  cliente_nombre: string;
+  servicio: string;
+  servicio_clave: string;
+  local_id: number | null;
+  local_nombre: string;
+  registrado_por: string;
 }

@@ -5,7 +5,8 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/AdminConfig/ConfirmDialog';
 import { FormField, FormGrid, FormModal } from '@/components/AdminConfig';
 import { toast } from '@/components/Shared/Toast';
-import { getInventarioItems } from '@/lib/api/inventario';
+import { InsumoPicker } from '@/components/AdminInventario/InsumoPicker';
+import { getInventarioItem } from '@/lib/api/inventario';
 import { useConfiguracion } from '@/lib/hooks/useConfiguracion';
 import {
   getInsumosSugeridos,
@@ -65,9 +66,8 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
   const [lugar, setLugar] = useState('');
   const [lugarBloqueado, setLugarBloqueado] = useState(false);
   const [observaciones, setObservaciones] = useState('');
-  const [catalogo, setCatalogo] = useState<InventarioItem[]>([]);
+  const [localId, setLocalId] = useState<number>();
   const [insumos, setInsumos] = useState<InsumoDraft[]>([]);
-  const [busqueda, setBusqueda] = useState('');
   const [estadoCatalogo, setEstadoCatalogo] = useState<EstadoCatalogo>('idle');
   const [error, setError] = useState('');
   const [confirmacionStock, setConfirmacionStock] = useState(false);
@@ -86,9 +86,8 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
     setLugarBloqueado(!!workplace);
     setObservaciones(atencion?.observaciones ?? '');
     setError('');
-    setCatalogo([]);
+    setLocalId(undefined);
     setInsumos([]);
-    setBusqueda('');
     setEstadoCatalogo('loading');
     setConfirmacionStock(false);
   }, [reserva, atencion]);
@@ -105,36 +104,38 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
           localId = locales.data?.locales.find((local) => local.nombre === reserva.local)?.id;
         }
 
-        const [items, sugeridos] = await Promise.all([
-          getInventarioItems({ ...(localId ? { local_id: localId } : {}), activo: true }),
-          atencion ? Promise.resolve([]) : getInsumosSugeridos(reservaId, controller.signal),
-        ]);
         if (controller.signal.aborted) return;
-        setCatalogo(items);
+        setLocalId(localId);
 
-        const catalogoPorId = new Map(items.map((item) => [item.id, item]));
-        const iniciales = atencion
-          ? atencion.insumos.flatMap((linea) => {
-            if (!linea.item_id) return [];
-            const item = catalogoPorId.get(linea.item_id);
-            const insumo: InventarioItem | InsumoSugerido = item
-              ? { ...item, stock_actual: item.stock_actual + linea.cantidad_descontada }
-              : { item_id: linea.item_id, item_nombre: linea.item_nombre, unidad_medida: linea.unidad_medida, cantidad_por_sesion: linea.cantidad_usada, disponible: linea.cantidad_descontada };
-            return [{ item: insumo, cantidad: String(linea.cantidad_usada) }];
-          })
-          : sugeridos.flatMap((sugerido) => {
-          const item = catalogoPorId.get(sugerido.item_id);
-          return [{
-            item: item ? { ...item, stock_actual: sugerido.disponible } : sugerido,
+        // Ya no se trae el catálogo entero: el selector pagina bajo demanda. Solo se consulta el detalle de los
+        // insumos que ya tiene la atención (para mostrar su stock del local).
+        const iniciales: InsumoDraft[] = atencion
+          ? await Promise.all(atencion.insumos.flatMap((linea) => {
+            const itemId = linea.item_id;
+            if (!itemId) return [];
+            return [(async (): Promise<InsumoDraft> => {
+              const respaldo: InsumoSugerido = { item_id: itemId, item_nombre: linea.item_nombre, unidad_medida: linea.unidad_medida, cantidad_por_sesion: linea.cantidad_usada, disponible: linea.cantidad_descontada };
+              try {
+                const item = await getInventarioItem(itemId, controller.signal);
+                const stockLocal = localId ? item.stock_por_local?.find((s) => s.local_id === localId)?.cantidad : undefined;
+                const stock = stockLocal ?? item.stock_actual;
+                // Lo ya descontado por esta atención vuelve a estar disponible al editarla.
+                return { item: { ...item, stock_actual: stock + linea.cantidad_descontada }, cantidad: String(linea.cantidad_usada) };
+              } catch {
+                return { item: respaldo, cantidad: String(linea.cantidad_usada) };
+              }
+            })()];
+          }))
+          : (await getInsumosSugeridos(reservaId, controller.signal)).map((sugerido) => ({
+            item: sugerido,
             // Uso variable: se deja vacío para que se escriba lo que realmente se usó.
             cantidad: sugerido.cantidad_por_sesion == null ? '' : String(sugerido.cantidad_por_sesion),
-          }];
-          });
+          }));
+        if (controller.signal.aborted) return;
         setInsumos(iniciales);
       } catch {
         if (!controller.signal.aborted) {
           // El registro de una atención no debe quedar condicionado a la disponibilidad del catálogo.
-          setCatalogo([]);
           setInsumos([]);
         }
       } finally {
@@ -178,15 +179,7 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [nombre, empleadoId, reserva]);
 
-  const agregados = useMemo(() => new Set(insumos.map((linea) => idInsumo(linea.item))), [insumos]);
-  const opciones = useMemo(() => {
-    const query = busqueda.trim().toLocaleLowerCase();
-    if (!query) return [];
-    return catalogo
-      .filter((item) => !agregados.has(item.id))
-      .filter((item) => `${item.nombre} ${item.codigo} ${item.categoria_nombre ?? ''}`.toLocaleLowerCase().includes(query))
-      .slice(0, 10);
-  }, [agregados, busqueda, catalogo]);
+  const agregados = useMemo(() => insumos.map((linea) => idInsumo(linea.item)), [insumos]);
 
   const faltantes = useMemo(() => insumos.flatMap((linea) => {
     const cantidad = Number(linea.cantidad);
@@ -251,8 +244,7 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
   };
 
   const agregarInsumo = (item: InventarioItem) => {
-    setInsumos((actuales) => [...actuales, { item, cantidad: '1' }]);
-    setBusqueda('');
+    setInsumos((actuales) => (actuales.some((linea) => idInsumo(linea.item) === item.id) ? actuales : [...actuales, { item, cantidad: '1' }]));
   };
 
   const actualizarCantidad = (itemId: number, cantidad: string) => {
@@ -335,24 +327,16 @@ export function AtencionFormModal({ reserva, atencion, onClose, onSaved }: Atenc
           {estadoCatalogo === 'loading' && <p role="status">Cargando insumos…</p>}
           {estadoCatalogo === 'ready' && (
             <>
-              <div className={styles.searchWrap}>
-                <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar insumo…" aria-label="Buscar insumo" />
-                {opciones.length > 0 && (
-                  <div className={styles.searchResults} role="listbox">
-                    <div className={styles.searchResultHeader} aria-hidden="true">
-                      <span>Insumo</span>
-                      <span>STOCK</span>
-                    </div>
-                    {opciones.map((item) => (
-                      <button type="button" role="option" aria-selected={false} className={styles.searchResultRow} key={item.id} onClick={() => agregarInsumo(item)}>
-                        <span>{item.nombre}</span>
-                        <strong>{cantidadLabel(item.stock_actual)} {item.unidad_medida}</strong>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {insumos.length === 0 && !busqueda.trim() && <p>No se registraron insumos en esta atención</p>}
+              <InsumoPicker
+                id="at-insumo"
+                filtros={{ local_id: localId, activo: true }}
+                excludeIds={agregados}
+                onSelect={agregarInsumo}
+                placeholder="Agregar insumo…"
+                ariaLabel="Agregar insumo"
+                showStock
+              />
+              {insumos.length === 0 && <p>No se registraron insumos en esta atención</p>}
               {insumos.length > 0 && (
                 <>
                   <div className={styles.supplyColumns} aria-hidden="true">

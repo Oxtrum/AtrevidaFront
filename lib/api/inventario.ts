@@ -41,8 +41,36 @@ export async function getInventarioItems(params: GetInventarioItemsParams = {}):
   });
 }
 
-export async function getInventarioItem(id: number): Promise<InventarioItem> {
-  const res = await apiClient.get<ApiResponse<{ item: InventarioItem }>>(`/bd/inventario/items/${id}`);
+export interface InventarioItemsPage {
+  items: InventarioItem[];
+  paginacion?: PaginationMetadata;
+}
+
+/**
+ * Una sola página de ítems, en orden alfabético (el servidor ordena por nombre). Para selectores con scroll
+ * infinito: piden la siguiente página con `paginacion.next_cursor` solo cuando el usuario llega al final.
+ */
+export async function getInventarioItemsPagina(
+  params: GetInventarioItemsParams & { limit?: number; cursor?: string } = {},
+  signal?: AbortSignal,
+): Promise<InventarioItemsPage> {
+  const scoped = withLocalIdScope(params);
+  const res = await apiClient.get<ApiResponse<InventarioItemsPage>>('/bd/inventario/items', {
+    params: {
+      ...scoped,
+      q: scoped.q?.trim() || undefined,
+      bajo_stock: scoped.bajo_stock ? 'true' : undefined,
+      por_local: scoped.por_local ? 'true' : undefined,
+      activo: scoped.activo === undefined ? undefined : String(scoped.activo),
+      limit: scoped.limit ?? 30,
+    },
+    signal,
+  });
+  return { items: res.data?.items ?? [], paginacion: res.data?.paginacion };
+}
+
+export async function getInventarioItem(id: number, signal?: AbortSignal): Promise<InventarioItem> {
+  const res = await apiClient.get<ApiResponse<{ item: InventarioItem }>>(`/bd/inventario/items/${id}`, { signal });
   return res.data.item;
 }
 

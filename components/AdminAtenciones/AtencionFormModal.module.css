@@ -23,9 +23,9 @@
 .detailSupplies ul { display: grid; gap: .45rem; padding: 0; margin: 0; list-style: none; }
 .detailSupplies li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .65rem .75rem; border: 1px solid var(--admin-border-subtle); border-radius: var(--admin-radius-md); background: var(--admin-input-bg); font-size: .82rem; }
 .detailSupplies li small { color: var(--admin-text-secondary); }
-.autocomplete, .searchWrap { position: relative; }
+.autocomplete { position: relative; }
 
-.suggestions, .searchResults {
+.suggestions {
   position: absolute;
   z-index: 40;
   top: calc(100% + .3rem);
@@ -39,7 +39,7 @@
   box-shadow: var(--admin-shadow);
 }
 
-.suggestions button, .searchResults button {
+.suggestions button {
   display: flex;
   justify-content: space-between;
   gap: .8rem;
@@ -53,26 +53,7 @@
   cursor: pointer;
 }
 
-.suggestions button:hover, .searchResults button:hover { background: var(--admin-surface-2); }
-.searchResults button strong, .searchResults button small { color: var(--admin-text-secondary); font-size: .78rem; }
-.searchResultHeader, .searchResultRow {
-  grid-template-columns: minmax(0, 1fr) minmax(110px, 150px);
-  align-items: center;
-  gap: .8rem;
-}
-.searchResultHeader { display: grid; }
-.searchResults button.searchResultRow { display: grid; }
-.searchResultHeader {
-  padding: .5rem .8rem;
-  color: var(--admin-text-secondary);
-  background: var(--admin-surface-2);
-  font-size: .68rem;
-  font-weight: 750;
-  letter-spacing: .06em;
-}
-.searchResultHeader span:last-child, .searchResultRow strong { text-align: right; }
-.searchResultRow span { min-width: 0; overflow-wrap: anywhere; }
-.searchResults .searchResultRow strong { color: var(--admin-text); white-space: nowrap; }
+.suggestions button:hover { background: var(--admin-surface-2); }
 
 .supplies {
   margin-top: 1rem;
@@ -83,22 +64,6 @@
 
 .supplies h3 { margin: 0 0 .8rem; color: var(--admin-text); font-size: .95rem; }
 .supplies > p { margin: .6rem 0 0; color: var(--admin-text-secondary); font-size: .84rem; }
-.searchWrap > input {
-  width: 100%;
-  min-height: 42px;
-  padding: .65rem .8rem;
-  border: 1px solid var(--admin-border);
-  border-radius: 9px;
-  background: var(--admin-input-bg, var(--admin-surface));
-  color: var(--admin-text);
-  outline: none;
-  transition: border-color .15s ease, box-shadow .15s ease;
-}
-.searchWrap > input::placeholder { color: var(--admin-text-secondary); }
-.searchWrap > input:focus {
-  border-color: var(--admin-accent-primary, #ec008c);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent-primary, #ec008c) 22%, transparent);
-}
 .supplyColumns, .supply {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(100px, 130px) 128px 34px;
@@ -155,5 +120,4 @@
   .detailGrid { grid-template-columns: 1fr; }
   .supplyColumns, .supply { grid-template-columns: minmax(0, 1fr) minmax(75px, 95px) 116px 34px; gap: .4rem; }
   .supply { padding: .55rem; }
-  .searchResultHeader, .searchResultRow { grid-template-columns: minmax(0, 1fr) auto; }
 }

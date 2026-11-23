@@ -1,9 +1,11 @@
 import { apiClient } from './client';
 import { subirAUrlFirmada } from './storage';
 import type { ApiResponse } from '@/types/reserva';
+import type { PaginationMetadata, PaginationParams } from './pagination';
 import type {
   Adelanto,
   AdelantoInput,
+  AtencionPersona,
   Empleado,
   EmpleadoInput,
   GetPlanillasParams,
@@ -12,6 +14,7 @@ import type {
   PeriodoReporte,
   PlanillasResponse,
   ReporteAtencionesRRHH,
+  ServicioPersonal,
   TipoBono,
   TipoBonoInput,
 } from '@/types/rrhh';
@@ -126,4 +129,44 @@ export async function getReporteAtenciones(periodo: PeriodoReporte, fecha: strin
     params: { periodo, fecha },
   });
   return res.data.reporte;
+}
+
+export interface GetReportePersonalParams extends PaginationParams {
+  periodo: PeriodoReporte;
+  /** Cualquier día del periodo (YYYY-MM-DD). */
+  fecha: string;
+  local_id?: number;
+  /** persona_clave del reporte; obligatoria en las atenciones de una persona. */
+  persona?: string;
+  /** servicio_clave del reporte. */
+  servicio?: string;
+  busqueda?: string;
+}
+
+export interface ServiciosPersonalPage {
+  filas: ServicioPersonal[];
+  paginacion?: PaginationMetadata;
+}
+
+export interface AtencionesPersonaPage {
+  atenciones: AtencionPersona[];
+  paginacion?: PaginationMetadata;
+}
+
+/** Una página de la tabla persona × servicio del periodo. El servidor busca, ordena y pagina. */
+export async function getServiciosPersonal(params: GetReportePersonalParams, signal?: AbortSignal): Promise<ServiciosPersonalPage> {
+  const res = await apiClient.get<ApiResponse<{ reporte: { filas: ServicioPersonal[] }; paginacion?: PaginationMetadata }>>(
+    '/bd/rrhh/reportes/servicios-personal',
+    { params: { ...params, include_total: params.include_total ? 'true' : undefined }, signal },
+  );
+  return { filas: res.data?.reporte?.filas ?? [], paginacion: res.data?.paginacion };
+}
+
+/** Una página de las atenciones de una persona en el periodo. */
+export async function getAtencionesPersona(params: GetReportePersonalParams, signal?: AbortSignal): Promise<AtencionesPersonaPage> {
+  const res = await apiClient.get<ApiResponse<{ reporte: { atenciones: AtencionPersona[] }; paginacion?: PaginationMetadata }>>(
+    '/bd/rrhh/reportes/atenciones-persona',
+    { params: { ...params, include_total: params.include_total ? 'true' : undefined }, signal },
+  );
+  return { atenciones: res.data?.reporte?.atenciones ?? [], paginacion: res.data?.paginacion };
 }

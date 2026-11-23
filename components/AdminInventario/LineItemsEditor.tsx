@@ -2,7 +2,8 @@
 
 import { Plus, Trash2 } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/format';
-import type { InventarioItem } from '@/types/inventario';
+import type { GetInventarioItemsParams, InventarioItem } from '@/types/inventario';
+import { InsumoPicker } from './InsumoPicker';
 import { ItemSelect } from './ItemSelect';
 import styles from './AdminInventario.module.css';
 
@@ -49,9 +50,11 @@ interface LineItemsEditorProps {
   quantityLabel?: string;
   addLabel?: string;
   error?: string;
-  /** Búsqueda remota opcional para catálogos grandes. */
-  onItemSearchChange?: (query: string) => void;
-  itemSearchMinChars?: number;
+  /**
+   * Catálogo remoto con scroll infinito (insumos de un servicio): cada línea usa un selector que pagina en el
+   * servidor con estos filtros, en vez de recibir todos los ítems en `items`.
+   */
+  remoteItems?: { filtros: GetInventarioItemsParams; disabled?: boolean; disabledHint?: string };
   itemLocalName?: string;
 }
 
@@ -72,15 +75,14 @@ export function LineItemsEditor({
   quantityLabel = 'Cantidad',
   addLabel = 'Agregar ítem',
   error,
-  onItemSearchChange,
-  itemSearchMinChars,
+  remoteItems,
   itemLocalName,
 }: LineItemsEditorProps) {
   const patch = (key: string, p: Partial<ItemLine>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
-  const handleItem = (line: ItemLine, itemId: string) => {
-    const item = items.find((i) => String(i.id) === itemId);
+  const handleItem = (line: ItemLine, itemId: string, elegido?: InventarioItem) => {
+    const item = elegido ?? items.find((i) => String(i.id) === itemId);
     // Sugerimos el último costo de compra, editable.
     patch(line.key, {
       item_id: itemId,
@@ -115,17 +117,30 @@ export function LineItemsEditor({
         const unidad = item?.unidad_medida ?? line.item_unidad;
         return (
           <div key={line.key} className={styles.line}>
-            <ItemSelect
-              compact
-              items={items}
-              value={line.item_id}
-              excludeIds={chosen}
-              onChange={(v) => handleItem(line, v)}
-              selectedLabel={line.item_label}
-              selectedSubtitle={line.item_subtitle}
-              onSearchChange={onItemSearchChange}
-              minSearchChars={itemSearchMinChars}
-            />
+            {remoteItems ? (
+              <InsumoPicker
+                compact
+                filtros={remoteItems.filtros}
+                disabled={remoteItems.disabled}
+                disabledHint={remoteItems.disabledHint}
+                excludeIds={chosen.filter((id) => id !== line.item_id).map(Number)}
+                onSelect={(elegido) => handleItem(line, String(elegido.id), elegido)}
+                selectedLabel={line.item_label}
+                selectedSubtitle={line.item_subtitle}
+                placeholder="Seleccionar ítem…"
+                ariaLabel={`Ítem línea ${index + 1}`}
+              />
+            ) : (
+              <ItemSelect
+                compact
+                items={items}
+                value={line.item_id}
+                excludeIds={chosen}
+                onChange={(v) => handleItem(line, v)}
+                selectedLabel={line.item_label}
+                selectedSubtitle={line.item_subtitle}
+              />
+            )}
             <div className={styles.fieldWithUnit}>
               <input
                 type="text"

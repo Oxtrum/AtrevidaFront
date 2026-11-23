@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AlertBanner, ChoiceChips, DataTable, FilterBar, LocalSelect, SectionLabel, StatCard, StatGrid, formatMes } from '@/components/AdminConfig';
 import type { ChoiceOption, Column } from '@/components/AdminConfig';
 import { ChartPanel, RankedBars, TimeSeriesChart, diasEntre, formatDia } from '@/components/AdminCharts';
@@ -9,6 +9,10 @@ import { getReporteAtenciones } from '@/lib/api/rrhh';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { formatDateISO, todayISO } from '@/lib/utils/format';
 import type { PeriodoReporte, PersonalAtenciones, RegistradorAtenciones, ReporteAtencionesBloque } from '@/types/rrhh';
+import { PersonaDetalleModal } from './PersonaDetalleModal';
+import { Variacion, atencionesTexto, formatDuracion } from './ReportePersonalComun';
+import { ServiciosPersonalTable } from './ServiciosPersonalTable';
+import type { PersonaSeleccionada } from './ServiciosPersonalTable';
 import panel from './RRHHPanel.module.css';
 import styles from './ReportePersonalPanel.module.css';
 
@@ -52,35 +56,14 @@ export function etiquetaPeriodo(periodo: PeriodoReporte, desde: string, hasta: s
   return `${formatDia(desde)} – ${formatDia(hasta)} ${hasta.slice(0, 4)}`;
 }
 
-/** 135 → "2 h 15 min". */
-function formatDuracion(minutos: number): string {
-  if (minutos <= 0) return '—';
-  const h = Math.floor(minutos / 60);
-  const m = Math.round(minutos % 60);
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
-
-const atencionesTexto = (n: number) => `${n} ${n === 1 ? 'atención' : 'atenciones'}`;
-
-export function Variacion({ pct, actual }: { pct: number | null; actual: number }) {
-  if (pct === null) return <span className={panel.muted}>{actual > 0 ? 'Nuevo' : '—'}</span>;
-  if (pct === 0) return <span className={panel.muted}>Igual</span>;
-  const sube = pct > 0;
-  const Icono = sube ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className={`${styles.variacion} ${sube ? styles.sube : styles.baja}`}>
-      <Icono size={13} strokeWidth={2.2} aria-hidden />
-      {sube ? '+' : ''}{pct.toLocaleString('es-BO', { maximumFractionDigits: 1 })}%
-    </span>
-  );
-}
+export { Variacion, formatDuracion } from './ReportePersonalComun';
 
 /** Reporte de personal que más atiende: semanal, quincenal o mensual; general o por local. */
 export function ReportePersonalPanel() {
   const [periodo, setPeriodo] = useState<PeriodoReporte>('mensual');
   const [fecha, setFecha] = useState(todayISO());
   const [localId, setLocalId] = useState('');
+  const [persona, setPersona] = useState<PersonaSeleccionada | null>(null);
 
   const { data, loading, error, reload } = useAsyncData(() => getReporteAtenciones(periodo, fecha), `${periodo}|${fecha}`);
 
@@ -302,13 +285,29 @@ export function ReportePersonalPanel() {
         data={ranking as PersonalRow[]}
         loading={loading && !reporte}
         onRefresh={reload}
-        getRowKey={(r) => `${r.empleado_id ?? 'n'}-${r.nombre}`}
+        onRowClick={(r) => setPersona({ clave: r.persona_clave, nombre: r.nombre, cargo: r.cargo, empleado_id: r.empleado_id })}
+        getRowKey={(r) => r.persona_clave}
         searchPlaceholder="Buscar persona o servicio…"
         emptyMessage="Nadie registró atenciones en este periodo"
       />
       <p className={panel.note}>
         Se cuentan las atenciones activas por su fecha de atención. El tiempo solo suma las atenciones que tienen hora de inicio y de fin.
         “Sin ficha de empleado” es un nombre escrito a mano al registrar la atención, que no está en Empleados.
+        Toca una persona para ver todos sus servicios y cada atención.
+      </p>
+
+      <SectionLabel withLine>Servicios por personal</SectionLabel>
+      {reporte && (
+        <ServiciosPersonalTable
+          periodo={periodo}
+          fecha={reporte.desde}
+          localId={localId}
+          onRowClick={(r) => setPersona({ clave: r.persona_clave, nombre: r.nombre, cargo: r.cargo, empleado_id: r.empleado_id })}
+        />
+      )}
+      <p className={panel.note}>
+        Una fila por persona y servicio, con cuántas veces lo realizó. El servicio es el de la reserva; las variantes de escritura
+        (mayúsculas, tildes, espacios) se cuentan juntas. “% de sus atenciones” es sobre todas las atenciones de esa persona en el periodo.
       </p>
 
       <SectionLabel withLine>Quién registró las atenciones</SectionLabel>
@@ -320,6 +319,18 @@ export function ReportePersonalPanel() {
         hideSearch
         emptyMessage="Sin registros en este periodo"
       />
+
+      {persona && reporte && (
+        <PersonaDetalleModal
+          persona={persona}
+          periodo={periodo}
+          desde={reporte.desde}
+          etiqueta={etiquetaPeriodo(periodo, reporte.desde, reporte.hasta)}
+          localId={localId}
+          localNombre={localId ? bloque.local_nombre : ''}
+          onClose={() => setPersona(null)}
+        />
+      )}
     </div>
   );
 }
