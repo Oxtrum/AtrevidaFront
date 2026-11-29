@@ -15,6 +15,8 @@ export function useCursorList<F extends object, R extends { paginacion?: Paginat
   filters: F,
   consultar: Consulta<F, R>,
   mensajeError: string,
+  /** Filas por página; por defecto PAGE_LIMIT. */
+  limit: number = PAGE_LIMIT,
 ) {
   const pagination = useCursorPagination(JSON.stringify(filters));
   const { cursor, requestRevision, shouldIncludeTotal, setMetadata } = pagination;
@@ -37,7 +39,7 @@ export function useCursorList<F extends object, R extends { paginacion?: Paginat
     setError(null);
     try {
       const res = await consultarRef.current(
-        { ...filters, limit: PAGE_LIMIT, cursor, include_total: shouldIncludeTotal() },
+        { ...filters, limit, cursor, include_total: shouldIncludeTotal() },
         controller.signal,
       );
       if (id !== requestRef.current) return;
@@ -51,7 +53,7 @@ export function useCursorList<F extends object, R extends { paginacion?: Paginat
     }
     // filters se compara por contenido (la clave de useCursorPagination), no por identidad.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(filters), cursor, requestRevision, shouldIncludeTotal, setMetadata, mensajeError]);
+  }, [JSON.stringify(filters), limit, cursor, requestRevision, shouldIncludeTotal, setMetadata, mensajeError]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => () => {

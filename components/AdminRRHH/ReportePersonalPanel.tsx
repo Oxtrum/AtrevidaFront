@@ -1,16 +1,19 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { AlertBanner, ChoiceChips, DataTable, FilterBar, LocalSelect, SectionLabel, StatCard, StatGrid, formatMes } from '@/components/AdminConfig';
-import type { ChoiceOption, Column } from '@/components/AdminConfig';
+import { BarChart3, ChevronLeft, ChevronRight, Clock, Sparkles } from 'lucide-react';
+import { AlertBanner, ChoiceChips, DataTable, FilterBar, LocalSelect, SectionLabel, StatCard, StatGrid, Tabs, formatMes } from '@/components/AdminConfig';
+import type { ChoiceOption, Column, TabItem } from '@/components/AdminConfig';
 import { ChartPanel, RankedBars, TimeSeriesChart, diasEntre, formatDia } from '@/components/AdminCharts';
 import { getReporteAtenciones } from '@/lib/api/rrhh';
 import { useAsyncData } from '@/lib/hooks/useAsyncData';
 import { formatDateISO, todayISO } from '@/lib/utils/format';
-import type { PeriodoReporte, PersonalAtenciones, RegistradorAtenciones, ReporteAtencionesBloque } from '@/types/rrhh';
+import type { PeriodoReporte, PersonalAtenciones, RegistradorAtenciones, ReporteAtencionesBloque, ServicioRanking } from '@/types/rrhh';
+import { HorasPersonalPanel } from './HorasPersonalPanel';
 import { PersonaDetalleModal } from './PersonaDetalleModal';
-import { Variacion, atencionesTexto, formatDuracion } from './ReportePersonalComun';
+import { RankingServiciosTable } from './RankingServiciosTable';
+import { ServicioDetalleModal } from './ServicioDetalleModal';
+import { FILAS_POR_PAGINA, Variacion, atencionesTexto, formatDuracion } from './ReportePersonalComun';
 import { ServiciosPersonalTable } from './ServiciosPersonalTable';
 import type { PersonaSeleccionada } from './ServiciosPersonalTable';
 import panel from './RRHHPanel.module.css';
@@ -37,6 +40,7 @@ const BLOQUE_VACIO: ReporteAtencionesBloque = {
   resumen: {
     atenciones: 0, atenciones_anterior: 0, variacion_pct: null, personal: 0, dias_con_atencion: 0, promedio_diario: 0,
     promedio_por_persona: 0, clientes_distintos: 0, minutos_atendidos: 0, duracion_promedio_min: 0, sin_horario: 0,
+    minutos_servicio: 0, sin_duracion_servicio: 0,
   },
   ranking: [],
   serie: [],
@@ -58,12 +62,22 @@ export function etiquetaPeriodo(periodo: PeriodoReporte, desde: string, hasta: s
 
 export { Variacion, formatDuracion } from './ReportePersonalComun';
 
+type VistaReporte = 'general' | 'personal' | 'servicio';
+
+const VISTAS: TabItem<VistaReporte>[] = [
+  { key: 'general', label: 'General', icon: <BarChart3 size={15} strokeWidth={2} /> },
+  { key: 'personal', label: 'Por personal', icon: <Clock size={15} strokeWidth={2} /> },
+  { key: 'servicio', label: 'Por servicio', icon: <Sparkles size={15} strokeWidth={2} /> },
+];
+
 /** Reporte de personal que más atiende: semanal, quincenal o mensual; general o por local. */
 export function ReportePersonalPanel() {
   const [periodo, setPeriodo] = useState<PeriodoReporte>('mensual');
   const [fecha, setFecha] = useState(todayISO());
   const [localId, setLocalId] = useState('');
+  const [vista, setVista] = useState<VistaReporte>('general');
   const [persona, setPersona] = useState<PersonaSeleccionada | null>(null);
+  const [servicio, setServicio] = useState<ServicioRanking | null>(null);
 
   const { data, loading, error, reload } = useAsyncData(() => getReporteAtenciones(periodo, fecha), `${periodo}|${fecha}`);
 
@@ -223,8 +237,19 @@ export function ReportePersonalPanel() {
         />
         <StatCard value={resumen.clientes_distintos} label="Clientes atendidos" sublabel="Clientes distintos" loading={loading && !reporte} />
         <StatCard
+          value={formatDuracion(resumen.minutos_servicio)}
+          label="Horas en atenciones"
+          sublabel={
+            resumen.sin_duracion_servicio > 0
+              ? `Según el tiempo de cada servicio · ${resumen.sin_duracion_servicio} sin tiempo en el catálogo`
+              : 'Según el tiempo de cada servicio'
+          }
+          accentColor="var(--admin-accent-secondary)"
+          loading={loading && !reporte}
+        />
+        <StatCard
           value={formatDuracion(resumen.minutos_atendidos)}
-          label="Tiempo atendido"
+          label="Tiempo registrado"
           sublabel={
             resumen.sin_horario > 0
               ? `${resumen.sin_horario} sin hora de inicio o fin`
@@ -234,6 +259,33 @@ export function ReportePersonalPanel() {
         />
       </StatGrid>
 
+      <Tabs tabs={VISTAS} active={vista} onChange={setVista} ariaLabel="Vistas del reporte de personal" />
+
+      {vista === 'personal' && (
+        <HorasPersonalPanel
+          ranking={ranking}
+          loading={loading && !reporte}
+          localId={localId}
+          localNombre={bloque.local_nombre}
+          empty={sinDatos}
+          onRefresh={reload}
+          onPersona={setPersona}
+        />
+      )}
+
+      {vista === 'servicio' && reporte && (
+        <>
+          <RankingServiciosTable periodo={periodo} fecha={reporte.desde} localId={localId} onRowClick={setServicio} />
+          <p className={panel.note}>
+            Una fila por servicio: cuántas veces se atendió, cuántas horas de trabajo suma (veces × el tiempo del servicio en el
+            catálogo), quién lo atiende más y quién menos. En empate gana el primero por nombre. Toca un servicio para ver a todo el
+            personal que lo atendió.
+          </p>
+        </>
+      )}
+
+      {vista === 'general' && (
+      <>
       <div className={styles.charts}>
         <ChartPanel
           title="Ranking de personal"
@@ -287,6 +339,7 @@ export function ReportePersonalPanel() {
         onRefresh={reload}
         onRowClick={(r) => setPersona({ clave: r.persona_clave, nombre: r.nombre, cargo: r.cargo, empleado_id: r.empleado_id })}
         getRowKey={(r) => r.persona_clave}
+        pageSize={FILAS_POR_PAGINA}
         searchPlaceholder="Buscar persona o servicio…"
         emptyMessage="Nadie registró atenciones en este periodo"
       />
@@ -316,9 +369,28 @@ export function ReportePersonalPanel() {
         data={bloque.registradores as RegistradorRow[]}
         loading={loading && !reporte}
         getRowKey={(r) => r.usuario}
+        pageSize={FILAS_POR_PAGINA}
         hideSearch
         emptyMessage="Sin registros en este periodo"
       />
+      </>
+      )}
+
+      {servicio && reporte && (
+        <ServicioDetalleModal
+          servicio={servicio}
+          periodo={periodo}
+          desde={reporte.desde}
+          etiqueta={etiquetaPeriodo(periodo, reporte.desde, reporte.hasta)}
+          localId={localId}
+          localNombre={localId ? bloque.local_nombre : ''}
+          onPersona={(p) => {
+            setServicio(null);
+            setPersona(p);
+          }}
+          onClose={() => setServicio(null)}
+        />
+      )}
 
       {persona && reporte && (
         <PersonaDetalleModal

@@ -15,6 +15,7 @@ import type {
   PlanillasResponse,
   ReporteAtencionesRRHH,
   ServicioPersonal,
+  ServicioRanking,
   TipoBono,
   TipoBonoInput,
 } from '@/types/rrhh';
@@ -169,4 +170,18 @@ export async function getAtencionesPersona(params: GetReportePersonalParams, sig
     { params: { ...params, include_total: params.include_total ? 'true' : undefined }, signal },
   );
   return { atenciones: res.data?.reporte?.atenciones ?? [], paginacion: res.data?.paginacion };
+}
+
+export interface RankingServiciosPage {
+  filas: ServicioRanking[];
+  paginacion?: PaginationMetadata;
+}
+
+/** Una página de la tabla por servicio: cada servicio, sus horas según el catálogo y quién lo atiende más y menos. */
+export async function getRankingServicios(params: GetReportePersonalParams, signal?: AbortSignal): Promise<RankingServiciosPage> {
+  const res = await apiClient.get<ApiResponse<{ reporte: { filas: ServicioRanking[] }; paginacion?: PaginationMetadata }>>(
+    '/bd/rrhh/reportes/servicios',
+    { params: { ...params, include_total: params.include_total ? 'true' : undefined }, signal },
+  );
+  return { filas: res.data?.reporte?.filas ?? [], paginacion: res.data?.paginacion };
 }

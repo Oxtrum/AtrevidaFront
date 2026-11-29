@@ -11,7 +11,7 @@ import { useServerSort } from '@/lib/hooks/useServerSort';
 import { formatDateISO } from '@/lib/utils/format';
 import type { SortState } from '@/lib/utils/sortRows';
 import type { AtencionPersona, PeriodoReporte } from '@/types/rrhh';
-import { formatDuracion } from './ReportePersonalComun';
+import { FILAS_POR_PAGINA, formatDuracion } from './ReportePersonalComun';
 import { ServiciosPersonalTable, nombreServicio } from './ServiciosPersonalTable';
 import type { PersonaSeleccionada } from './ServiciosPersonalTable';
 import panel from './RRHHPanel.module.css';
@@ -52,9 +52,16 @@ const columnas = (conLocal: boolean): Column<AtencionRow>[] => [
   ...(conLocal ? [{ key: 'local_nombre', label: 'Local' } as Column<AtencionRow>] : []),
   {
     key: 'minutos',
-    label: 'Duración',
+    label: 'Duración registrada',
     firstSort: 'desc',
     render: (v) => (v === null ? <span className={panel.muted}>—</span> : <span className={panel.num}>{formatDuracion(v as number)}</span>),
+  },
+  {
+    key: 'minutos_servicio',
+    label: 'Tiempo del servicio',
+    sortable: false,
+    render: (v) =>
+      v === null ? <span className={panel.muted}>Sin tiempo en el catálogo</span> : <span className={panel.num}>{formatDuracion(v as number)}</span>,
   },
   { key: 'reserva_id', label: 'Reserva', sortable: false, render: (v) => <span className={panel.num}>#{v as number}</span> },
   { key: 'registrado_por', label: 'Registró', sortable: false },
@@ -71,7 +78,7 @@ export function PersonaDetalleModal({ persona, periodo, desde, etiqueta, localId
     periodo, fecha: desde, local_id: localId ? Number(localId) : undefined, persona: persona.clave,
     servicio: servicio?.clave, busqueda: busqueda || undefined, ...serverSort.params,
   };
-  const { data, loading, error, load, pagination } = useCursorList(filtros, getAtencionesPersona, 'No se pudo cargar las atenciones');
+  const { data, loading, error, load, pagination } = useCursorList(filtros, getAtencionesPersona, 'No se pudo cargar las atenciones', FILAS_POR_PAGINA);
 
   const contexto = [
     persona.cargo,

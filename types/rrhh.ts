@@ -186,6 +186,14 @@ export interface PersonalAtenciones {
   duracion_promedio_min: number;
   servicio_top: string;
   servicio_top_cantidad: number;
+  /** Vacío = realizó un solo servicio (el más y el menos serían el mismo). */
+  servicio_menos: string;
+  servicio_menos_cantidad: number;
+  servicios_distintos: number;
+  /** Minutos de trabajo según el tiempo de cada servicio en el catálogo. */
+  minutos_servicio: number;
+  /** Atenciones cuyo servicio no tiene tiempo en el catálogo: no suman a minutos_servicio. */
+  sin_duracion_servicio: number;
   ultima_atencion: string;
 }
 
@@ -201,6 +209,9 @@ export interface ResumenAtencionesRRHH {
   minutos_atendidos: number;
   duracion_promedio_min: number;
   sin_horario: number;
+  /** Minutos de trabajo según el tiempo de cada servicio en el catálogo. */
+  minutos_servicio: number;
+  sin_duracion_servicio: number;
 }
 
 export interface RegistradorAtenciones {
@@ -252,6 +263,44 @@ export interface ServicioPersonal {
   clientes_distintos: number;
   minutos_atendidos: number;
   duracion_promedio_min: number;
+  /** Veces × tiempo del servicio en el catálogo. */
+  minutos_servicio: number;
+  /** Tiempo del servicio en el catálogo; null si no tiene. */
+  duracion_servicio_min: number | null;
+  sin_duracion_servicio: number;
+  ultima_atencion: string;
+}
+
+/** Un servicio atendido en el periodo, con quién lo atendió más y quién menos. */
+export interface ServicioRanking {
+  servicio_clave: string;
+  /** Vacío = la reserva no tenía servicio. */
+  servicio: string;
+  /** Tiempo del servicio en el catálogo; null si no tiene. */
+  duracion_servicio_min: number | null;
+  atenciones: number;
+  /** % de todas las atenciones del periodo. */
+  participacion_pct: number;
+  atenciones_anterior: number;
+  variacion_pct: number | null;
+  /** Minutos de trabajo según el tiempo del servicio en el catálogo. */
+  minutos_servicio: number;
+  sin_duracion_servicio: number;
+  personas: number;
+  clientes_distintos: number;
+  top_persona_clave: string;
+  top_empleado_id: number | null;
+  top_nombre: string;
+  top_cargo?: string | null;
+  top_cantidad: number;
+  /** % de las atenciones del servicio que hizo quien más lo atendió. */
+  top_participacion_pct: number;
+  /** null = lo atendió una sola persona. */
+  menos_persona_clave: string | null;
+  menos_empleado_id: number | null;
+  menos_nombre: string | null;
+  menos_cargo?: string | null;
+  menos_cantidad: number | null;
   ultima_atencion: string;
 }
 
@@ -263,6 +312,8 @@ export interface AtencionPersona {
   hora_inicio: string | null;
   hora_fin: string | null;
   minutos: number | null;
+  /** Tiempo del servicio en el catálogo; null si no tiene. */
+  minutos_servicio: number | null;
   cliente_id: number | null;
   cliente_nombre: string;
   servicio: string;

@@ -11,7 +11,10 @@ export function formatDuracion(minutos: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
-export const atencionesTexto = (n: number) => `${n} ${n === 1 ? 'atención' : 'atenciones'}`;
+/** Filas por página en las tablas del reporte de personal, para que ninguna se alargue de más. */
+export const FILAS_POR_PAGINA = 10;
+
+export const atencionesTexto =(n: number) => `${n} ${n === 1 ? 'atención' : 'atenciones'}`;
 
 export function Variacion({ pct, actual }: { pct: number | null; actual: number }) {
   if (pct === null) return <span className={panel.muted}>{actual > 0 ? 'Nuevo' : '—'}</span>;
@@ -22,6 +25,23 @@ export function Variacion({ pct, actual }: { pct: number | null; actual: number 
     <span className={`${styles.variacion} ${sube ? styles.sube : styles.baja}`}>
       <Icono size={13} strokeWidth={2.2} aria-hidden />
       {sube ? '+' : ''}{pct.toLocaleString('es-BO', { maximumFractionDigits: 1 })}%
+    </span>
+  );
+}
+
+/**
+ * Horas de trabajo según el tiempo del servicio en el catálogo. Debajo: cuánto dura cada uno (si se conoce) o
+ * cuántas atenciones no suman porque su servicio no tiene tiempo cargado.
+ */
+export function HorasServicio({ minutos, duracion, sinDuracion }: { minutos: number; duracion?: number | null; sinDuracion: number }) {
+  return (
+    <span className={panel.num}>
+      <strong>{formatDuracion(minutos)}</strong>
+      {sinDuracion > 0 ? (
+        <span className={panel.sub}>{sinDuracion} sin tiempo en el catálogo</span>
+      ) : (
+        duracion != null && duracion > 0 && <span className={panel.sub}>{formatDuracion(duracion)} c/u</span>
+      )}
     </span>
   );
 }

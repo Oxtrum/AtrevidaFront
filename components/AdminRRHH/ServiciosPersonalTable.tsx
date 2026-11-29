@@ -10,7 +10,7 @@ import { useServerSort } from '@/lib/hooks/useServerSort';
 import { formatDateISO } from '@/lib/utils/format';
 import type { SortState } from '@/lib/utils/sortRows';
 import type { PeriodoReporte, ServicioPersonal } from '@/types/rrhh';
-import { Variacion, formatDuracion } from './ReportePersonalComun';
+import { FILAS_POR_PAGINA, HorasServicio, Variacion, formatDuracion } from './ReportePersonalComun';
 import panel from './RRHHPanel.module.css';
 
 type ServicioRow = ServicioPersonal & Record<string, unknown>;
@@ -42,6 +42,8 @@ interface ServiciosPersonalTableProps {
   localId: string;
   /** Solo los servicios de esta persona (vista de detalle). */
   persona?: string;
+  /** Solo las personas que realizaron este servicio (servicio_clave). */
+  servicio?: string;
   /** Click en una fila. */
   onRowClick?: (fila: ServicioPersonal) => void;
   /** Texto de ayuda en el buscador. */
@@ -50,17 +52,18 @@ interface ServiciosPersonalTableProps {
 
 /**
  * Una fila por persona y servicio: cuántas veces cada persona realizó cada servicio. El servidor busca, ordena y
- * pagina (50 por página); ningún servicio se junta en "otros".
+ * pagina (FILAS_POR_PAGINA por página); ningún servicio se junta en "otros".
  */
-export function ServiciosPersonalTable({ periodo, fecha, localId, persona, onRowClick, searchPlaceholder }: ServiciosPersonalTableProps) {
+export function ServiciosPersonalTable({ periodo, fecha, localId, persona, servicio, onRowClick, searchPlaceholder }: ServiciosPersonalTableProps) {
   const [search, setSearch] = useState('');
   const busqueda = useDebouncedValue(search.trim(), 300);
-  const serverSort = useServerSort(persona ? ORDEN_POR_CANTIDAD : ORDEN_POR_PERSONA);
+  // Con un solo servicio se ordena de quien más lo realizó a quien menos.
+  const serverSort = useServerSort(persona ? ORDEN_POR_CANTIDAD : ORDEN_POR_PERSONA, servicio ? ORDEN_POR_CANTIDAD : null);
 
   const filtros = {
-    periodo, fecha, local_id: localId ? Number(localId) : undefined, persona, busqueda: busqueda || undefined, ...serverSort.params,
+    periodo, fecha, local_id: localId ? Number(localId) : undefined, persona, servicio, busqueda: busqueda || undefined, ...serverSort.params,
   };
-  const { data, loading, error, load, pagination } = useCursorList(filtros, getServiciosPersonal, 'No se pudo cargar los servicios por personal');
+  const { data, loading, error, load, pagination } = useCursorList(filtros, getServiciosPersonal, 'No se pudo cargar los servicios por personal', FILAS_POR_PAGINA);
 
   const columnas: Column<ServicioRow>[] = useMemo(() => {
     const cols: Column<ServicioRow>[] = [];
@@ -78,8 +81,8 @@ export function ServiciosPersonalTable({ periodo, fecha, localId, persona, onRow
         ),
       });
     }
-    cols.push(
-      {
+    if (!servicio) {
+      cols.push({
         key: 'servicio',
         label: 'Servicio',
         render: (v, r) => (
@@ -88,7 +91,9 @@ export function ServiciosPersonalTable({ periodo, fecha, localId, persona, onRow
             {persona && !localId && r.locales && <span className={panel.sub}>{r.locales}</span>}
           </span>
         ),
-      },
+      });
+    }
+    cols.push(
       {
         key: 'cantidad',
         label: 'Veces',
@@ -118,8 +123,14 @@ export function ServiciosPersonalTable({ periodo, fecha, localId, persona, onRow
       },
       { key: 'clientes_distintos', label: 'Clientes', firstSort: 'desc', render: (v) => <span className={panel.num}>{v as number}</span> },
       {
+        key: 'minutos_servicio',
+        label: 'Horas (según servicio)',
+        firstSort: 'desc',
+        render: (v, r) => <HorasServicio minutos={v as number} duracion={r.duracion_servicio_min} sinDuracion={r.sin_duracion_servicio} />,
+      },
+      {
         key: 'minutos_atendidos',
-        label: 'Tiempo',
+        label: 'Tiempo registrado',
         firstSort: 'desc',
         render: (v, r) => (
           <span className={panel.num}>
@@ -131,7 +142,7 @@ export function ServiciosPersonalTable({ periodo, fecha, localId, persona, onRow
       { key: 'ultima_atencion', label: 'Última', firstSort: 'desc', render: (v) => formatDateISO(v as string) },
     );
     return cols;
-  }, [persona, localId]);
+  }, [persona, servicio, localId]);
 
   return (
     <>
