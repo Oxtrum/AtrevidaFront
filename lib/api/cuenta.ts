@@ -54,6 +54,10 @@ export interface AbonoCliente {
   codigo_pago: string;
   monto: number;
   tipo_pago: string;
+  /** Ajuste de saldo: saldo a favor previo a la cuenta; suma al disponible pero no es un ingreso. */
+  es_ajuste: boolean;
+  /** Por que se ajusto el saldo (solo en ajustes). */
+  motivo_ajuste?: string;
   fecha_hecho: string;
   registrado_en: string;
   /** Cuanto de este abono ya cubrio de cargos. */
@@ -168,4 +172,29 @@ export async function getDeudores(params: GetDeudoresParams = {}, signal?: Abort
     signal,
   });
   return { deudores: res.data?.deudores ?? [], paginacion: res.data?.paginacion };
+}
+
+export interface AjustarSaldoData {
+  local_id: number;
+  local_nombre: string;
+  /** Saldo a favor que el cliente ya tenia; mayor a 0. */
+  monto: number;
+  /** Por que se ajusta (requerido, hasta 300 caracteres). */
+  motivo: string;
+  /** YYYY-MM-DD; sin ella es ahora. No puede ser futura. */
+  fecha_hecho?: string;
+}
+
+/**
+ * Ajusta el saldo de un cliente que ya tenia saldo a favor antes de que existiera la cuenta. Suma al saldo disponible
+ * pero NO es un ingreso: no entra en caja, ventas, finanzas ni reportes. Devuelve el codigo del pago.
+ */
+export async function ajustarSaldoCliente(clienteId: number, data: AjustarSaldoData): Promise<string> {
+  const res = await apiClient.post<ApiResponse<{ codigo_pago: string }>>(`/bd/clientes/${clienteId}/ajustes`, data);
+  return res.data.codigo_pago;
+}
+
+/** Anula un pago (borrado logico). Si cubrio cargos, vuelven a quedar pendientes. */
+export async function anularPago(codigoPago: string): Promise<void> {
+  await apiClient.delete(`/bd/pagos/${encodeURIComponent(codigoPago)}`);
 }

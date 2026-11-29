@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Banknote, CalendarDays, Package2, Pencil, Plus, Wallet } from 'lucide-react';
-import { AdminButton, AdminPageShell, AlertBanner, CursorPagination, DataTable, ReasonDialog, StatusBadge, Tabs } from '@/components/AdminConfig';
+import { ArrowLeft, Banknote, CalendarDays, Package2, Pencil, Plus, Scale, Sparkles, Wallet } from 'lucide-react';
+import { AdminButton, AdminPageShell, AlertBanner, ConfirmDialog, CursorPagination, DataTable, ReasonDialog, StatusBadge, Tabs } from '@/components/AdminConfig';
 import type { BadgeTone } from '@/components/AdminConfig';
 import type { Column, TabItem } from '@/components/AdminConfig';
 import {
+  AjusteSaldoModal,
   CargoFormModal,
   ClienteFormModal,
+  CobrarServiciosModal,
   CobroModal,
   RecargaModal,
   ContactoCliente,
@@ -21,7 +23,7 @@ import { PaqueteDetalleModal } from '@/components/AdminPaquetes/PaqueteDetalleMo
 import { PlanAcciones } from '@/components/AdminPaquetes/PlanAcciones';
 import { toast } from '@/components/Shared/Toast';
 import { getClienteByID, type ClientePG } from '@/lib/api/clientes';
-import { anularCargo, getCuentaCliente, type CargoCliente, type CuentaCliente } from '@/lib/api/cuenta';
+import { anularCargo, anularPago, getCuentaCliente, type AbonoCliente, type CargoCliente, type CuentaCliente } from '@/lib/api/cuenta';
 import { getPlanesDB, type PlanItem } from '@/lib/api/planes';
 import { PAGE_LIMIT } from '@/lib/api/pagination';
 import { PAGINA_COMPLETA, traerTodasLasPaginas } from '@/lib/api/traerTodas';
@@ -82,6 +84,10 @@ export default function ClienteFichaPage() {
   const [cobrando, setCobrando] = useState(false);
   const [nuevoCargo, setNuevoCargo] = useState(false);
   const [recargando, setRecargando] = useState(false);
+  const [cobrandoServicios, setCobrandoServicios] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
+  const [ajusteAAnular, setAjusteAAnular] = useState<AbonoCliente | null>(null);
+  const [anulandoAjuste, setAnulandoAjuste] = useState(false);
   const [aAnular, setAAnular] = useState<CargoCliente | null>(null);
 
   const cargarCliente = useCallback(async () => {
@@ -311,14 +317,20 @@ export default function ClienteFichaPage() {
           </div>
 
           <div className={styles.acciones}>
-            <AdminButton size="sm" icon={<Banknote size={15} strokeWidth={2} />} onClick={() => setCobrando(true)} disabled={!cuenta}>
-              Cobrar
+            <AdminButton size="sm" icon={<Sparkles size={15} strokeWidth={2} />} onClick={() => setCobrandoServicios(true)} disabled={!cuenta}>
+              Cobrar servicios
+            </AdminButton>
+            <AdminButton size="sm" variant="secondary" icon={<Banknote size={15} strokeWidth={2} />} onClick={() => setCobrando(true)} disabled={!cuenta}>
+              Cobrar pendientes
             </AdminButton>
             <AdminButton size="sm" variant="secondary" icon={<Plus size={15} strokeWidth={2} />} onClick={() => setNuevoCargo(true)}>
               Nuevo cargo
             </AdminButton>
             <AdminButton size="sm" variant="secondary" icon={<Banknote size={15} strokeWidth={2} />} onClick={() => setRecargando(true)}>
               Recargar saldo
+            </AdminButton>
+            <AdminButton size="sm" variant="secondary" icon={<Scale size={15} strokeWidth={2} />} onClick={() => setAjustando(true)}>
+              Ajustar saldo
             </AdminButton>
             {cliente && (
               <AdminButton size="sm" variant="secondary" icon={<Pencil size={15} strokeWidth={2} />} onClick={() => setEditando(true)}>
@@ -380,6 +392,7 @@ export default function ClienteFichaPage() {
             verAnulados={verAnulados}
             onVerAnulados={setVerAnulados}
             onAnular={setAAnular}
+            onAnularAjuste={setAjusteAAnular}
           />
         )}
       </>
@@ -414,6 +427,49 @@ export default function ClienteFichaPage() {
         onClose={() => setRecargando(false)}
         onRecargado={recargarTodo}
       />
+      <CobrarServiciosModal
+        isOpen={cobrandoServicios}
+        clienteId={clienteId}
+        nombre={cliente ? nombreCompleto(cliente) : 'cliente'}
+        nit={cliente?.nit ?? ''}
+        disponible={cuenta?.saldo.disponible}
+        onClose={() => setCobrandoServicios(false)}
+        onCobrado={recargarTodo}
+      />
+
+      <AjusteSaldoModal
+        isOpen={ajustando}
+        clienteId={clienteId}
+        nombre={cliente ? nombreCompleto(cliente) : ''}
+        disponible={cuenta?.saldo.disponible}
+        onClose={() => setAjustando(false)}
+        onAjustado={recargarTodo}
+      />
+
+      <ConfirmDialog
+        isOpen={ajusteAAnular !== null}
+        title="Anular ajuste de saldo"
+        message={ajusteAAnular && <>Se anulará el ajuste de <strong>{formatMoney(ajusteAAnular.monto)}</strong> ({ajusteAAnular.codigo_pago}). Si ya se usó para pagar algo, esos cargos vuelven a quedar pendientes.</>}
+        confirmLabel="Anular ajuste"
+        danger
+        loading={anulandoAjuste}
+        onConfirm={async () => {
+          if (!ajusteAAnular) return;
+          setAnulandoAjuste(true);
+          try {
+            await anularPago(ajusteAAnular.codigo_pago);
+            toast.success('Ajuste anulado');
+            setAjusteAAnular(null);
+            recargarTodo();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'No se pudo anular el ajuste');
+          } finally {
+            setAnulandoAjuste(false);
+          }
+        }}
+        onClose={() => setAjusteAAnular(null)}
+      />
+
       <CargoFormModal isOpen={nuevoCargo} clienteId={clienteId} onClose={() => setNuevoCargo(false)} onSaved={recargarTodo} />
 
       <ReasonDialog

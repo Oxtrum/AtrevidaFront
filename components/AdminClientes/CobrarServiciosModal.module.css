@@ -1,0 +1,208 @@
+.cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.titulo {
+  margin: 0 0 0.4rem;
+  color: var(--admin-text-dim);
+  font-size: var(--admin-fs-section);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vacio {
+  margin: 0.4rem 0 0;
+  color: var(--admin-text-muted);
+  font-size: var(--admin-fs-sm);
+  line-height: 1.5;
+}
+
+.lineas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 13rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.linea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem 6rem 5.5rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-xl);
+  background: var(--admin-pill-bg);
+}
+
+.concepto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.numero {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.subtotal {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.quitar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem;
+  border: none;
+  border-radius: var(--admin-radius-md, 6px);
+  background: none;
+  color: var(--admin-text-muted);
+  cursor: pointer;
+}
+
+.quitar:hover {
+  color: var(--admin-accent-danger);
+}
+
+.otro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--admin-radius-xl);
+  background: var(--admin-pill-bg);
+}
+
+.resumenLinea {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--admin-text-muted);
+  font-size: var(--admin-fs-body);
+}
+
+.resumenLinea strong {
+  color: var(--admin-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.resumenFinal {
+  margin-top: 0.1rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--admin-border-strong);
+  color: var(--admin-foreground);
+}
+
+.resumenFinal strong {
+  font-size: 1.1rem;
+}
+
+.descuento {
+  width: 6rem;
+  text-align: right;
+}
+
+.casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--admin-text-light);
+  font-size: var(--admin-fs-sm);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.casilla input {
+  margin-top: 0.2rem;
+  accent-color: var(--admin-accent-primary);
+}
+
+.localAviso {
+  margin: -0.25rem 0 0;
+  color: var(--admin-text-muted);
+  font-size: var(--admin-fs-sm);
+}
+
+.enlace {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--admin-accent-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .linea {
+    grid-template-columns: minmax(0, 1fr) 3.5rem 5rem auto;
+  }
+
+  .subtotal {
+    display: none;
+  }
+
+  .otro {
+    grid-template-columns: 1fr 5rem auto;
+  }
+}
+
+/* Campos sueltos (fuera de un FormField): mismo aspecto que los de los formularios. */
+.control {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-md);
+  background: var(--admin-input-bg);
+  color: var(--admin-foreground);
+  font-family: inherit;
+  font-size: 0.9rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.control:focus {
+  outline: none;
+  border-color: var(--admin-accent-primary);
+  box-shadow: 0 0 0 3px rgba(236, 0, 140, 0.16);
+}
+
+.agregar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-md);
+  background: var(--admin-pill-bg);
+  color: var(--admin-foreground);
+  cursor: pointer;
+}
+
+.agregar:hover {
+  border-color: var(--admin-accent-primary);
+}

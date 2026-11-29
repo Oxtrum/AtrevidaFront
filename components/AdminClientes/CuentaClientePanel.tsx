@@ -26,6 +26,8 @@ interface CuentaClientePanelProps {
   verAnulados: boolean;
   onVerAnulados: (valor: boolean) => void;
   onAnular: (cargo: CargoCliente) => void;
+  /** Anula un ajuste de saldo (el que se cargó por error). Sin esto, los ajustes no ofrecen acción. */
+  onAnularAjuste?: (ajuste: AbonoCliente) => void;
 }
 
 /** De donde nace un cargo: su reserva (con fecha y servicio), su paquete o, si no tiene, un cargo manual. */
@@ -45,7 +47,7 @@ function OrigenCargo({ cargo }: { cargo: CargoCliente }) {
 }
 
 /** Cargos y pagos de un cliente en una sola lista. El saldo y el cobro viven en la cabecera de la ficha. */
-export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados, onAnular }: CuentaClientePanelProps) {
+export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados, onAnular, onAnularAjuste }: CuentaClientePanelProps) {
   const movimientos = useMemo<Movimiento[]>(() => {
     const cargos = (cuenta?.cargos ?? []).map((cargo) => ({ clase: 'cargo' as const, cargo, clave: `c${cargo.id}`, fecha: cargo.fecha_hecho }));
     const pagos = (cuenta?.abonos ?? []).map((abono) => ({ clase: 'pago' as const, abono, clave: `p${abono.codigo_pago}`, fecha: abono.fecha_hecho }));
@@ -67,7 +69,12 @@ export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados
       key: 'clase',
       label: 'Tipo',
       searchable: false,
-      render: (_v, row) => <StatusBadge tone={row.clase === 'cargo' ? 'warning' : 'success'}>{row.clase === 'cargo' ? 'Cargo' : 'Pago'}</StatusBadge>,
+      render: (_v, row) => {
+        if (row.clase === 'cargo') return <StatusBadge tone="warning">Cargo</StatusBadge>;
+        return row.abono.es_ajuste
+          ? <StatusBadge tone="info" title="Saldo previo a la cuenta: no es un ingreso">Ajuste</StatusBadge>
+          : <StatusBadge tone="success">Pago</StatusBadge>;
+      },
     },
     {
       key: 'detalle',
@@ -80,8 +87,10 @@ export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados
           </span>
         ) : (
           <span className={styles.celda}>
-            <span>Abono a cuenta</span>
-            <span className={styles.detalle}>{row.abono.codigo_pago}</span>
+            <span>{row.abono.es_ajuste ? 'Ajuste de saldo' : 'Abono a cuenta'}</span>
+            <span className={styles.detalle}>
+              {row.abono.es_ajuste && row.abono.motivo_ajuste ? `${row.abono.motivo_ajuste} · ` : ''}{row.abono.codigo_pago}
+            </span>
           </span>
         ),
     },
@@ -92,7 +101,8 @@ export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados
       sortable: false,
       render: (_v, row) => {
         // El pago trae su método; el cargo, el de los pagos que lo cubren (vacío si aún nada lo cubre).
-        const metodo = row.clase === 'pago' ? etiquetaTipoPago(row.abono.tipo_pago) : metodoDeCargo(row.cargo.pagos);
+        // Un ajuste no entró por ningún método: no hay nada que mostrar.
+        const metodo = row.clase === 'pago' ? (row.abono.es_ajuste ? '' : etiquetaTipoPago(row.abono.tipo_pago)) : metodoDeCargo(row.cargo.pagos);
         return metodo ? <span>{metodo}</span> : <span className={styles.manual}>—</span>;
       },
     },
@@ -132,10 +142,15 @@ export function CuentaClientePanel({ cuenta, loading, verAnulados, onVerAnulados
       label: '',
       searchable: false,
       sortable: false,
-      render: (_v, row) =>
-        row.clase === 'cargo' && !row.cargo.anulado ? (
-          <RowActionsMenu actions={[{ label: 'Anular cargo', icon: <Ban size={12} strokeWidth={2} />, onClick: () => onAnular(row.cargo), variant: 'danger' }]} />
-        ) : null,
+      render: (_v, row) => {
+        if (row.clase === 'cargo' && !row.cargo.anulado) {
+          return <RowActionsMenu actions={[{ label: 'Anular cargo', icon: <Ban size={12} strokeWidth={2} />, onClick: () => onAnular(row.cargo), variant: 'danger' }]} />;
+        }
+        if (row.clase === 'pago' && row.abono.es_ajuste && onAnularAjuste) {
+          return <RowActionsMenu actions={[{ label: 'Anular ajuste', icon: <Ban size={12} strokeWidth={2} />, onClick: () => onAnularAjuste(row.abono), variant: 'danger' }]} />;
+        }
+        return null;
+      },
     },
   ];
 
