@@ -14,7 +14,7 @@
   font-weight: 600;
 }
 
-/* Cinco columnas, una por dia habil. */
+/* Una columna por dia de la semana (Lun a Sab). */
 .grafico {
   display: grid;
   grid-auto-flow: column;

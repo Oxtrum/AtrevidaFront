@@ -43,7 +43,8 @@ const getWeekBars = (resumen: ReservasResumenData) => {
     { day: 'Mié', value: resumen.semana.miercoles ?? 0 },
     { day: 'Jue', value: resumen.semana.jueves ?? 0 },
     { day: 'Vie', value: resumen.semana.viernes ?? 0 },
-    // El sábado solo llega cuando ya es sábado o domingo; el total de la semana ya lo incluye.
+    // El backend cuenta la semana completa (Lun–Sáb), también los días que aún no llegaron.
+    // Con un backend anterior el sábado no viene y se omite.
     ...(resumen.semana.sabado !== undefined ? [{ day: 'Sáb', value: resumen.semana.sabado }] : []),
   ];
   const max = Math.max(1, ...values.map((bar) => bar.value));
@@ -165,7 +166,7 @@ export default function AdminDashboardPage() {
       <AdminPanel
         card
         title="Reservas de la semana"
-        description={loading ? undefined : `${resumen.semana.total_reservas} en total, atendidas y por atender`}
+        description={loading ? undefined : `${resumen.semana.total_reservas} reservas en la semana (Lun–Sáb), atendidas y por atender`}
         icon={<BarChart2 size={18} strokeWidth={1.8} />}
       >
         <div className={styles.grafico}>
