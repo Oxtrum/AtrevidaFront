@@ -115,6 +115,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: 'Movimientos', path: `${BASE}/finanzas`, defaultParam: 'tab', access: 'financial' },
       { label: 'Resumen', path: `${BASE}/finanzas`, param: ['tab', 'resumen'], access: 'financial' },
       { label: 'Ventas', path: `${BASE}/finanzas`, param: ['tab', 'ventas'], access: 'financial' },
+      { label: 'Reportes automáticos', path: `${BASE}/reportes/automaticos`, access: 'financial' },
       { label: 'Historial de pagos', path: `${BASE}/pagos`, access: 'payments', icon: CreditCard, detail: 'Auditoría de pagos' },
     ],
   },
