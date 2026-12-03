@@ -197,6 +197,8 @@ export interface GetFlujoFinancieroParams {
   fecha_hasta?: string;
   local_id?: number;
   origen?: FlujoOrigen;
+  /** Solo entradas (INGRESO) o solo salidas (EGRESO). */
+  naturaleza?: NaturalezaFinanciera;
   estado?: EstadoMovimiento;
   q?: string;
   limit?: number;

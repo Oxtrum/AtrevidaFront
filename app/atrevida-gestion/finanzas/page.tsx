@@ -78,13 +78,18 @@ const ORIGEN_TONE: Record<FlujoOrigen, BadgeTone> = {
   GASTO_FIJO: 'info',
   GASTO_VARIABLE: 'neutral',
 };
+// Orígenes que son salidas de dinero: los únicos que se ofrecen en la pestaña Egresos.
+const ORIGENES_EGRESO: FlujoOrigen[] = ['COMPRA', 'GASTO_FIJO', 'GASTO_VARIABLE'];
 const EMPTY: FlujoMovimiento[] = [];
 const EMPTY_LOCALES: FlujoLocal[] = [];
 const EMPTY_MOVS: MovimientoFinanciero[] = [];
 const EMPTY_CATS: CategoriaFinanciera[] = [];
 
-/** Libro de movimientos del mes: ingresos y egresos con saldo, y el registro manual de egresos e ingresos. */
-function MovimientosPanel() {
+/**
+ * Libro de movimientos del mes: ingresos y egresos con saldo, y el registro manual de egresos e ingresos.
+ * Con soloEgresos muestra solo las salidas (gastos fijos, variables y compras), sin columna de entrada ni saldo.
+ */
+function MovimientosPanel({ soloEgresos = false }: { soloEgresos?: boolean }) {
   const { moneda } = useConfiguracion();
   const { locales } = useLocales();
   const [month, setMonth] = useState(todayISO().slice(0, 7));
@@ -99,10 +104,11 @@ function MovimientosPanel() {
     fecha_hasta: hasta,
     local_id: localId ? Number(localId) : undefined,
     origen: (origen || undefined) as FlujoOrigen | undefined,
+    naturaleza: soloEgresos ? ('EGRESO' as const) : undefined,
     estado: estadoTab || undefined,
     q: q.trim() || undefined,
     limit: 500,
-  }), [desde, hasta, localId, origen, estadoTab, q]);
+  }), [desde, hasta, localId, origen, soloEgresos, estadoTab, q]);
 
   const paramsKey = JSON.stringify(params);
   const { data, loading, error, reload } = useAsyncData(() => getFlujoFinanciero(params), paramsKey);
@@ -181,12 +187,12 @@ function MovimientosPanel() {
 
   const tabs: TabItem<EstadoTab>[] = [
     { key: '', label: 'Todos' },
-    { key: 'PAGADO', label: 'Cobrados y pagados' },
+    { key: 'PAGADO', label: soloEgresos ? 'Pagados' : 'Cobrados y pagados' },
     { key: 'PENDIENTE', label: 'Pendientes' },
     { key: 'ANULADO', label: 'Anulados' },
   ];
 
-  const columns: Column<Row>[] = [
+  const todasLasColumnas: Column<Row>[] = [
     {
       key: 'fecha',
       label: 'Fecha y hora',
@@ -228,7 +234,7 @@ function MovimientosPanel() {
     },
     {
       key: 'salida',
-      label: 'Salida',
+      label: soloEgresos ? 'Monto' : 'Salida',
       searchable: false,
       render: (_v, r) => (r.naturaleza === 'EGRESO' ? <span className={`${styles.num} ${styles.salida} ${r.estado !== 'PAGADO' ? styles.inactivo : ''}`}>{money(r.monto)}</span> : ''),
     },
@@ -274,12 +280,17 @@ function MovimientosPanel() {
     },
   ];
 
-  const localColumns: Column<LocalRow>[] = [
+  // En Egresos no hay entradas: la columna de entrada y el saldo acumulado (que solo bajaría) no aportan.
+  const columns = soloEgresos ? todasLasColumnas.filter((c) => c.key !== 'entrada' && c.key !== 'saldo') : todasLasColumnas;
+
+  const todasLasColumnasLocal: Column<LocalRow>[] = [
     { key: 'local', label: 'Sucursal' },
     { key: 'ingresos', label: 'Ingresos cobrados', searchable: false, render: (v) => <span className={`${styles.num} ${styles.entrada}`}>{money(v as number)}</span> },
     { key: 'egresos', label: 'Egresos pagados', searchable: false, render: (v) => <span className={`${styles.num} ${styles.salida}`}>{money(v as number)}</span> },
     { key: 'balance', label: 'Balance', searchable: false, render: (v) => <span className={`${styles.num} ${(v as number) < 0 ? styles.salida : ''}`}>{money(v as number)}</span> },
   ];
+  const localColumns = soloEgresos ? todasLasColumnasLocal.filter((c) => c.key === 'local' || c.key === 'egresos') : todasLasColumnasLocal;
+  const origenes = soloEgresos ? ORIGENES_EGRESO : (Object.keys(ORIGEN_LABEL) as FlujoOrigen[]);
 
   const nombreLocal = locales.find((l) => String(l.id) === localId)?.nombre;
 
@@ -318,26 +329,42 @@ function MovimientosPanel() {
           >
             {exporting ? 'Generando…' : 'Descargar Excel'}
           </AdminButton>
-          <AdminButton variant="secondary" onClick={() => openForm('INGRESO', null)} icon={<TrendingUp size={16} strokeWidth={2} />}>
-            Otro ingreso
-          </AdminButton>
+          {!soloEgresos && (
+            <AdminButton variant="secondary" onClick={() => openForm('INGRESO', null)} icon={<TrendingUp size={16} strokeWidth={2} />}>
+              Otro ingreso
+            </AdminButton>
+          )}
           <AdminButton onClick={() => openForm('EGRESO', null)} icon={<Plus size={18} strokeWidth={2} />}>
             Registrar egreso
           </AdminButton>
         </div>
 
-        <StatGrid>
-          <StatCard label="Ingresos cobrados" value={money(totales?.ingresos ?? 0)} sublabel="Ventas y otros ingresos" loading={loading} accentColor="#22c55e" />
-          <StatCard label="Egresos pagados" value={money(totales?.egresos ?? 0)} sublabel="Gastos fijos, variables y compras" loading={loading} accentColor="#ec008c" />
-          <StatCard label="Balance" value={money(totales?.balance ?? 0)} sublabel={nombreLocal ?? 'Todas las sucursales'} loading={loading} accentColor="#14aeef" />
-          <StatCard
-            label="Por pagar"
-            value={money(totales?.por_pagar ?? 0)}
-            sublabel={`Por cobrar ${money(totales?.por_cobrar ?? 0)} · no entran al balance`}
-            loading={loading}
-            accentColor="#f59e0b"
-          />
-        </StatGrid>
+        {soloEgresos ? (
+          <StatGrid>
+            <StatCard label="Egresos pagados" value={money(totales?.egresos ?? 0)} sublabel={nombreLocal ?? 'Todas las sucursales'} loading={loading} accentColor="#ec008c" />
+            <StatCard label="Por pagar" value={money(totales?.por_pagar ?? 0)} sublabel="Pendientes: aún no salieron de caja" loading={loading} accentColor="#f59e0b" />
+            <StatCard
+              label="Egresos registrados"
+              value={String(totales?.movimientos ?? 0)}
+              sublabel="Con los filtros elegidos"
+              loading={loading}
+              accentColor="#14aeef"
+            />
+          </StatGrid>
+        ) : (
+          <StatGrid>
+            <StatCard label="Ingresos cobrados" value={money(totales?.ingresos ?? 0)} sublabel="Ventas y otros ingresos" loading={loading} accentColor="#22c55e" />
+            <StatCard label="Egresos pagados" value={money(totales?.egresos ?? 0)} sublabel="Gastos fijos, variables y compras" loading={loading} accentColor="#ec008c" />
+            <StatCard label="Balance" value={money(totales?.balance ?? 0)} sublabel={nombreLocal ?? 'Todas las sucursales'} loading={loading} accentColor="#14aeef" />
+            <StatCard
+              label="Por pagar"
+              value={money(totales?.por_pagar ?? 0)}
+              sublabel={`Por cobrar ${money(totales?.por_cobrar ?? 0)} · no entran al balance`}
+              loading={loading}
+              accentColor="#f59e0b"
+            />
+          </StatGrid>
+        )}
 
         <FilterBar>
           <FilterBar.Item label="Mes">
@@ -350,7 +377,7 @@ function MovimientosPanel() {
             <CustomSelect
               value={origen}
               onChange={setOrigen}
-              options={(Object.keys(ORIGEN_LABEL) as FlujoOrigen[]).map((o) => ({ value: o, label: ORIGEN_LABEL[o] }))}
+              options={origenes.map((o) => ({ value: o, label: ORIGEN_LABEL[o] }))}
               placeholder="Todos"
               allowClear
               searchable={false}
@@ -376,8 +403,8 @@ function MovimientosPanel() {
         )}
 
         <section className={styles.block}>
-          <SectionLabel>Movimientos</SectionLabel>
-          <Tabs tabs={tabs} active={estadoTab} onChange={setEstadoTab} ariaLabel="Estado de los movimientos" />
+          <SectionLabel>{soloEgresos ? 'Egresos' : 'Movimientos'}</SectionLabel>
+          <Tabs tabs={tabs} active={estadoTab} onChange={setEstadoTab} ariaLabel={soloEgresos ? 'Estado de los egresos' : 'Estado de los movimientos'} />
           {data?.truncado && (
             <AlertBanner tone="warning" title="Se muestran los 500 movimientos más recientes">
               Acota el mes, la sucursal o el origen para ver el resto. Los totales de arriba sí incluyen todos.
@@ -392,7 +419,7 @@ function MovimientosPanel() {
             getRowKey={(r) => r.clave}
             hideSearch
             pageSize={0}
-            emptyMessage="No hay movimientos con estos filtros"
+            emptyMessage={soloEgresos ? 'No hay egresos con estos filtros' : 'No hay movimientos con estos filtros'}
           />
           {totalPaginas > 1 && (
             <CursorPagination
@@ -404,10 +431,17 @@ function MovimientosPanel() {
               onNext={() => irAPagina(paginaActual + 1)}
             />
           )}
-          <p className={styles.note}>
-            El saldo acumula solo lo cobrado y pagado del periodo filtrado; los pendientes y anulados se muestran atenuados y no suman.
-            Las ventas vienen de Cobros (ver Historial de Pagos) y no se editan aquí; las compras de inventario ya aparecen como egreso.
-          </p>
+          {soloEgresos ? (
+            <p className={styles.note}>
+              Solo salidas de dinero: gastos fijos, gastos variables, sueldos y compras de inventario. Los pendientes y anulados se
+              muestran atenuados y no suman a lo pagado.
+            </p>
+          ) : (
+            <p className={styles.note}>
+              El saldo acumula solo lo cobrado y pagado del periodo filtrado; los pendientes y anulados se muestran atenuados y no suman.
+              Las ventas vienen de Cobros (ver Historial de Pagos) y no se editan aquí; las compras de inventario ya aparecen como egreso.
+            </p>
+          )}
         </section>
       </div>
 
@@ -447,15 +481,16 @@ function MovimientosPanel() {
   );
 }
 
-type FinanzasTab = 'movimientos' | 'resumen' | 'ventas';
+type FinanzasTab = 'movimientos' | 'egresos' | 'resumen' | 'ventas';
 
 const FINANZAS_TABS: TabItem<FinanzasTab>[] = [
   { key: 'movimientos', label: 'Movimientos' },
+  { key: 'egresos', label: 'Egresos' },
   { key: 'resumen', label: 'Resumen ingresos vs egresos' },
   { key: 'ventas', label: 'Ventas' },
 ];
 
-const esTab = (v: string | null): v is FinanzasTab => v === 'movimientos' || v === 'resumen' || v === 'ventas';
+const esTab = (v: string | null): v is FinanzasTab => FINANZAS_TABS.some((t) => t.key === v);
 
 function FinanzasContent() {
   const router = useRouter();
@@ -473,10 +508,11 @@ function FinanzasContent() {
         kickerIcon={<ArrowLeftRight size={14} strokeWidth={2} />}
         title="Finanzas"
         accentWord="Finanzas"
-        subtitle="Todo el dinero del negocio: movimientos con saldo, resumen de ingresos contra egresos y ventas por local, tipo de pago y servicio. El Excel del mes sale de Movimientos."
+        subtitle="Todo el dinero del negocio: movimientos con saldo, solo los egresos, resumen de ingresos contra egresos y ventas por local, tipo de pago y servicio. El Excel del mes sale de Movimientos."
       />
       <Tabs tabs={FINANZAS_TABS} active={tab} onChange={cambiarTab} ariaLabel="Secciones de Finanzas" />
-      {tab === 'movimientos' && <MovimientosPanel />}
+      {tab === 'movimientos' && <MovimientosPanel key="movimientos" />}
+      {tab === 'egresos' && <MovimientosPanel key="egresos" soloEgresos />}
       {tab === 'resumen' && <ReporteFinancieroPanel />}
       {tab === 'ventas' && <ReporteVentasPanel />}
     </AdminPageShell>
