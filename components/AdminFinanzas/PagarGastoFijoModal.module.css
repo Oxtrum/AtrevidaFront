@@ -114,8 +114,47 @@
 }
 
 .amount {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
   text-align: right;
   font-weight: 600;
+}
+
+/* Monto del gasto tachado cuando el pago real es otro. */
+.original {
+  color: var(--admin-text-dim);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.montoInput {
+  width: 7rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--admin-radius-sm, 6px);
+  background: var(--admin-surface-2);
+  color: var(--admin-foreground);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.montoInput:focus {
+  outline: none;
+  border-color: var(--admin-accent-primary);
+}
+
+.montoInvalido {
+  border-color: var(--admin-accent-danger);
+}
+
+.ajuste {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--admin-accent-warning);
+  font-size: 0.76rem;
 }
 
 .total {
@@ -141,6 +180,7 @@
 
   .amount {
     grid-column: 1 / -1;
+    justify-content: flex-start;
     text-align: left;
   }
 }

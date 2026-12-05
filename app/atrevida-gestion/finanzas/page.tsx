@@ -26,6 +26,7 @@ import type { BadgeTone, Column, TabItem } from '@/components/AdminConfig';
 import { CustomSelect } from '@/components/Custom/CustomSelectAdmin';
 import { AnularEgresoFijoDialog } from '@/components/AdminFinanzas/AnularEgresoFijoDialog';
 import { EstadoMovimientoBadge } from '@/components/AdminFinanzas/EstadoMovimientoBadge';
+import { MarcarPagadoDialog } from '@/components/AdminFinanzas/MarcarPagadoDialog';
 import { MovimientoFormModal } from '@/components/AdminFinanzas/MovimientoFormModal';
 import { ReporteFinancieroPanel } from '@/components/AdminFinanzas/ReporteFinancieroPanel';
 import { ReporteVentasPanel } from '@/components/AdminFinanzas/ReporteVentasPanel';
@@ -175,15 +176,8 @@ function MovimientosPanel({ soloEgresos = false }: { soloEgresos?: boolean }) {
     setFormOpen(true);
   };
 
-  const marcarPagado = async (mov: MovimientoFinanciero) => {
-    try {
-      await cambiarEstadoMovimientoFinanciero(mov.id, 'PAGADO');
-      toast.success(`${mov.codigo} marcado como ${mov.naturaleza === 'EGRESO' ? 'pagado' : 'cobrado'}`);
-      await recargarTodo();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'No se pudo actualizar el estado');
-    }
-  };
+  // Marcar pagado abre un diálogo que pide cuánto se pagó de verdad (un sueldo puede salir con descuentos).
+  const [pagando, setPagando] = useState<MovimientoFinanciero | null>(null);
 
   const tabs: TabItem<EstadoTab>[] = [
     { key: '', label: 'Todos' },
@@ -265,7 +259,7 @@ function MovimientosPanel({ soloEgresos = false }: { soloEgresos?: boolean }) {
         return (
           <RowActionsMenu
             actions={[
-              ...(mov.estado === 'PENDIENTE' ? [{ label: mov.naturaleza === 'EGRESO' ? 'Marcar pagado' : 'Marcar cobrado', icon: <CheckCircle2 size={12} strokeWidth={2} />, onClick: () => marcarPagado(mov) }] : []),
+              ...(mov.estado === 'PENDIENTE' ? [{ label: mov.naturaleza === 'EGRESO' ? 'Marcar pagado' : 'Marcar cobrado', icon: <CheckCircle2 size={12} strokeWidth={2} />, onClick: () => setPagando(mov) }] : []),
               // El egreso de una planilla se corrige o anula desde Recursos Humanos.
               ...(mov.planilla_id ? [] : [{ label: mov.clase === 'FIJO' ? 'Editar monto de este mes' : 'Editar', icon: <Pencil size={12} strokeWidth={2} />, onClick: () => openForm(mov.naturaleza, mov) }]),
               // Un egreso fijo pendiente no se anula: se deja de pagar desactivando el gasto en Gastos Fijos. Solo se deshace un pago.
@@ -446,6 +440,14 @@ function MovimientosPanel({ soloEgresos = false }: { soloEgresos?: boolean }) {
       </div>
 
       <MovimientoFormModal isOpen={formOpen} naturaleza={formNat} movimiento={editing} categorias={categorias} onClose={() => setFormOpen(false)} onSaved={() => { void recargarTodo(); }} />
+
+      <MarcarPagadoDialog
+        isOpen={pagando !== null}
+        movimiento={pagando}
+        moneda={moneda}
+        onClose={() => setPagando(null)}
+        onDone={() => { void recargarTodo(); }}
+      />
 
       <AnularEgresoFijoDialog
         isOpen={anulandoFijo !== null}

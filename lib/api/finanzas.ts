@@ -57,8 +57,10 @@ export async function cambiarEstadoMovimientoFinanciero(
   id: number,
   estado: 'PAGADO' | 'ANULADO',
   motivo?: string,
+  /** Solo al pagar: lo pagado de verdad si difiere de lo registrado (p. ej. sueldo con descuentos). */
+  monto?: number,
 ): Promise<void> {
-  await apiClient.patch(`/bd/finanzas/movimientos/${id}/estado`, { estado, motivo });
+  await apiClient.patch(`/bd/finanzas/movimientos/${id}/estado`, { estado, motivo, monto });
 }
 
 /**
@@ -109,7 +111,8 @@ export async function getGastosFijosPendientes(
 }
 
 /** Crea (si no existe) y paga en un paso los cobros indicados, vencidos o por adelantado. No duplica. */
-export async function pagarGastosFijos(cobros: { gasto_fijo_id: number; fecha_cobro: string }[]): Promise<void> {
+/** `monto` (opcional) es lo pagado de verdad en ese cobro, p. ej. un sueldo con descuentos; omitido = el del gasto. */
+export async function pagarGastosFijos(cobros: { gasto_fijo_id: number; fecha_cobro: string; monto?: number }[]): Promise<void> {
   await apiClient.post('/bd/finanzas/gastos-fijos/pagar', { cobros });
 }
 

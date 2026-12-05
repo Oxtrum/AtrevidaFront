@@ -33,6 +33,7 @@ interface Pago {
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const aEntero = (texto: string) => Math.max(0, parseInt(texto, 10) || 0);
+const aMonto = (texto: string) => Number(texto.trim().replace(',', '.'));
 
 /**
  * Paga UN gasto fijo con un solo número: los primeros pagos cubren lo atrasado (los más antiguos) y lo que sobre se
@@ -50,6 +51,8 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
   const [saving, setSaving] = useState(false);
   // Texto para poder borrar y reescribir. null = tantos como pendientes.
   const [cantidad, setCantidad] = useState<string | null>(null);
+  // Monto pagado de verdad por pago (clave del pago), como texto. Sin entrada = el monto del gasto.
+  const [montos, setMontos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!isOpen || !gasto) return;
@@ -57,6 +60,7 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
     setLoading(true);
     setError('');
     setCantidad(null);
+    setMontos({});
     setFuturos([]);
     setMaxAdelanto(null);
     setUltimoPago(null);
@@ -131,7 +135,12 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
 
   const adelantados = useMemo(() => (pideFuturos ? futuros : []), [pideFuturos, futuros]);
   const seleccion = useMemo(() => [...vencidosElegidos, ...adelantados], [vencidosElegidos, adelantados]);
-  const total = seleccion.reduce((acc, p) => acc + p.monto, 0);
+  // Lo que se paga de verdad en cada pago: puede ser menos que el monto del gasto (p. ej. descuentos por faltas).
+  const montoPagado = (p: Pago) => (p.key in montos ? aMonto(montos[p.key]) : p.monto);
+  const montosValidos = seleccion.every((p) => montoPagado(p) > 0);
+  const total = Math.round(seleccion.reduce((acc, p) => acc + (montoPagado(p) || 0), 0) * 100) / 100;
+  const totalRegistrado = seleccion.reduce((acc, p) => acc + p.monto, 0);
+  const ajustados = seleccion.filter((p) => montoPagado(p) !== p.monto).length;
 
   const tope = maxTotal === null ? '' : ` Máximo ${maxTotal}${ultimoPago ? `: el último pago es el ${formatDateISO(ultimoPago)}` : ''}.`;
   const hint =
@@ -143,16 +152,22 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
 
   const handlePagar = async () => {
     if (!gasto || seleccion.length === 0) return;
+    if (!montosValidos) {
+      setError('Cada monto pagado debe ser mayor a 0');
+      return;
+    }
     setSaving(true);
     setError('');
+    // Solo se envía el monto de los pagos que cambiaron: el resto queda con el monto registrado.
+    const ajuste = (p: Pago) => (montoPagado(p) !== p.monto ? montoPagado(p) : undefined);
     try {
       // Primero lo que ya existe como egreso pendiente y luego lo que se crea: el servidor exige los atrasados al día.
       for (const p of seleccion) {
-        if (p.movimientoId) await cambiarEstadoMovimientoFinanciero(p.movimientoId, 'PAGADO');
+        if (p.movimientoId) await cambiarEstadoMovimientoFinanciero(p.movimientoId, 'PAGADO', undefined, ajuste(p));
       }
       const porCrear = seleccion.filter((p) => !p.movimientoId);
       if (porCrear.length > 0) {
-        await pagarGastosFijos(porCrear.map((p) => ({ gasto_fijo_id: gasto.id, fecha_cobro: p.fecha })));
+        await pagarGastosFijos(porCrear.map((p) => ({ gasto_fijo_id: gasto.id, fecha_cobro: p.fecha, monto: ajuste(p) })));
       }
       toast.success(`${plural(seleccion.length, 'pago registrado', 'pagos registrados')} · ${formatMoney(total, moneda)}`);
       onPaid();
@@ -175,7 +190,7 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
       size="lg"
       onSubmit={handlePagar}
       loading={saving}
-      submitDisabled={loading || seleccion.length === 0}
+      submitDisabled={loading || seleccion.length === 0 || !montosValidos}
       submitLabel={seleccion.length === 0 ? 'Pagar' : `Pagar ${plural(seleccion.length, 'pago', 'pagos')} · ${formatMoney(total, moneda)}`}
     >
       <div className={styles.body}>
@@ -215,21 +230,46 @@ export function PagarGastoFijoModal({ isOpen, gasto, moneda, onClose, onPaid }: 
 
             <div className={styles.section}>
               <h4 className={styles.sectionTitle}>Se pagará</h4>
+              {seleccion.length > 0 && (
+                <p className={styles.hint}>Si en algún pago se pagó menos (por ejemplo, descuentos por faltas), corrige su monto: solo cambia ese pago, no el gasto.</p>
+              )}
               {seleccion.length === 0 ? (
                 <p className={styles.empty}>Todavía no elegiste ningún pago.</p>
               ) : (
                 <div className={styles.previewBox}>
                   <ul className={styles.preview}>
-                    {seleccion.map((p) => (
-                      <li key={p.key} className={styles.line}>
-                        <span className={styles.date}>{formatDateISO(p.fecha)}</span>
-                        <EstadoMovimientoBadge estado="PENDIENTE" fecha={p.fecha} adelantado={p.adelantado} />
-                        <span className={styles.amount}>{formatMoney(p.monto, moneda)}</span>
-                      </li>
-                    ))}
+                    {seleccion.map((p) => {
+                      const pagado = montoPagado(p);
+                      const cambiado = pagado !== p.monto;
+                      return (
+                        <li key={p.key} className={styles.line}>
+                          <span className={styles.date}>{formatDateISO(p.fecha)}</span>
+                          <EstadoMovimientoBadge estado="PENDIENTE" fecha={p.fecha} adelantado={p.adelantado} />
+                          <span className={styles.amount}>
+                            {cambiado && pagado > 0 && <s className={styles.original}>{formatMoney(p.monto, moneda)}</s>}
+                            <input
+                              className={`${styles.montoInput} ${!(pagado > 0) ? styles.montoInvalido : ''}`}
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`Monto pagado el ${formatDateISO(p.fecha)}`}
+                              value={montos[p.key] ?? String(p.monto)}
+                              onChange={(e) => setMontos((prev) => ({ ...prev, [p.key]: e.target.value }))}
+                              onFocus={(e) => e.target.select()}
+                            />
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                   <div className={styles.total}>
-                    <span>Total a pagar · {plural(seleccion.length, 'pago', 'pagos')}</span>
+                    <span>
+                      Total a pagar · {plural(seleccion.length, 'pago', 'pagos')}
+                      {ajustados > 0 && (
+                        <small className={styles.ajuste}>
+                          {plural(ajustados, 'pago ajustado', 'pagos ajustados')} · {formatMoney(totalRegistrado, moneda)} registrado
+                        </small>
+                      )}
+                    </span>
                     <strong>{formatMoney(total, moneda)}</strong>
                   </div>
                 </div>
