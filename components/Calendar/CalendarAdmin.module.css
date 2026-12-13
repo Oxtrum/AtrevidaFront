@@ -201,10 +201,10 @@
 
 .timeSlotContent {
   flex: 1;
-  padding: 0.5rem;
+  padding: 0.35rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.3rem;
   min-width: 0;
   justify-content: center;
   overflow: hidden;
@@ -515,4 +515,134 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/* ─── Chips compactos de reserva (hasta 9 mesas por fila) ─────────────────────
+   Cada reserva es un chip de 2 líneas (nombre + servicio) truncado con "…".
+   La celda acomoda los chips en 1 o 2 columnas según su ancho (auto-fill), así
+   en laptops con zoom alto queda 1 columna y en pantallas anchas 2 o más. */
+
+.chipList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.chip {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  overflow: hidden;
+  box-sizing: border-box;
+  line-height: 1.15;
+  transition:
+    filter var(--admin-t-normal) var(--admin-ease),
+    box-shadow var(--admin-t-normal) var(--admin-ease);
+}
+
+.chip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--chip-accent, var(--admin-accent-primary));
+  opacity: 0.85;
+}
+
+.chip[role='button'] {
+  cursor: pointer;
+}
+
+.chip[role='button']:hover {
+  filter: brightness(1.25);
+  box-shadow: var(--admin-shadow-xs);
+}
+
+.chip:focus-visible,
+.chipMas:focus-visible {
+  outline: 2px solid var(--admin-accent-primary);
+  outline-offset: 1px;
+}
+
+.chipNombre,
+.chipServicio {
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chipNombre {
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.chipServicio {
+  font-size: 0.56rem;
+  color: var(--admin-text-muted);
+  text-transform: capitalize;
+}
+
+/* Continuación de una reserva que empezó en la fila anterior: 1 sola línea,
+   atenuada y punteada, con la hora real de fin. */
+.chipContinuacion {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.chipContinuacion::before {
+  width: 2px;
+  opacity: 0.5;
+}
+
+.chipContinuacion .chipNombre {
+  flex: 1;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--admin-text-muted);
+}
+
+.chipHasta {
+  flex-shrink: 0;
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: var(--admin-text-dim);
+}
+
+.chipMas {
+  grid-column: 1 / -1;
+  padding: 2px 6px;
+  border: 1px dashed var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: transparent;
+  color: var(--admin-text-muted);
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background var(--admin-t-normal) var(--admin-ease),
+    color var(--admin-t-normal) var(--admin-ease);
+}
+
+.chipMas:hover {
+  background: rgba(236, 0, 140, 0.1);
+  color: var(--admin-foreground);
 }

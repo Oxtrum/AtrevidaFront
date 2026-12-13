@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { DiaSemana, ReservaDetalle, getTipoColor2, getTipoLabel } from '@/types/reserva';
 import { extraerNombreServicio, esHoraDisponible } from '@/lib/utils/calendarHelpers';
 import { separarSlotsContinuacion } from '@/lib/utils/calendarSlots';
@@ -23,10 +24,19 @@ interface TimeSlotAdminProps {
 }
 
 /**
- * TimeSlotAdmin - Muestra información detallada de reservas para admin
- * - Verde (+) si hay disponibilidad
- * - Muestra nombre cliente + servicio para cada slot ocupado
- * - Agrupado por tipo de servicio (mesa, bicicleta)
+ * Cuántas tarjetas se muestran antes de agrupar el resto en "+N más".
+ * Con 9 mesas una fila puede tener hasta 9 reservas (iniciales + continuaciones);
+ * se muestran LIMITE_VISIBLE - 1 y un botón para expandir la celda.
+ */
+const LIMITE_VISIBLE = 6;
+
+const normalizarTipo = (tipoRaw?: string) => ((tipoRaw?.toLowerCase() || 'm').includes('b') ? 'b' : 'm');
+
+/**
+ * TimeSlotAdmin - Celda del calendario de gestión.
+ * Cada reserva es un chip compacto (nombre + servicio, truncados con "…").
+ * La información completa está en el tooltip y en el detalle que se abre al
+ * hacer clic. Si la fila tiene muchas reservas, se agrupan en "+N más".
  */
 export default function TimeSlotAdmin({
   slots,
@@ -36,6 +46,8 @@ export default function TimeSlotAdmin({
   idsContinuacion,
   esPasado = false,
 }: TimeSlotAdminProps) {
+  const [expandido, setExpandido] = useState(false);
+
   const slotsOcupados = slots?.filter(s => s.cliente && s.cliente.trim() !== '') || [];
   const slotsLibres = slots?.filter(s => !s.cliente || s.cliente.trim() === '') || [];
 
@@ -54,17 +66,9 @@ export default function TimeSlotAdmin({
     }
   };
 
-  // Agrupar por tipo solo las reservas que dibujan tarjeta en esta fila
-  const slotsPorTipo = slotsConTarjeta.reduce(
-    (acc, slot) => {
-      // Normalizar tipo: asegurar que 'b', 'B', 'bicicleta' se agrupen como 'b'
-      const tipoRaw = slot.tipo?.toLowerCase() || 'm';
-      const tipo = tipoRaw.includes('b') ? 'b' : 'm';
-      if (!acc[tipo]) acc[tipo] = [];
-      acc[tipo].push(slot);
-      return acc;
-    },
-    {} as Record<string, ReservaDetalle[]>
+  // Mesas primero, bicicletas después (mismo orden que antes al agrupar por tipo)
+  const iniciales = [...slotsConTarjeta].sort(
+    (a, b) => (normalizarTipo(a.tipo) === 'm' ? 0 : 1) - (normalizarTipo(b.tipo) === 'm' ? 0 : 1)
   );
 
   // Calcular slots libres por tipo
@@ -74,6 +78,85 @@ export default function TimeSlotAdmin({
   const bicicletasLibres = slotsLibres.filter(
     s => s.tipo?.toLowerCase().includes('bicicleta') || s.tipo === 'b'
   ).length;
+
+  const propsClick = (slot: ReservaDetalle, etiqueta: string) => {
+    const clickable = onReservaClick && slot.id != null;
+    if (!clickable) return {};
+    const abrir = (e: MouseEvent | KeyboardEvent) => {
+      e.stopPropagation();
+      onReservaClick!(slot);
+    };
+    return {
+      onClick: abrir,
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          abrir(e);
+        }
+      },
+      role: 'button' as const,
+      tabIndex: 0,
+      'aria-label': etiqueta,
+    };
+  };
+
+  const chips = [
+    ...iniciales.map((slot, idx) => {
+      const tipo = normalizarTipo(slot.tipo);
+      const colors = getTipoColor2(tipo);
+      const servicio = extraerNombreServicio(slot.servicio);
+      const rango = slot.reserva_hora_desde && slot.reserva_hora_hasta
+        ? `${slot.reserva_hora_desde} – ${slot.reserva_hora_hasta}`
+        : '';
+      const detalle = [slot.cliente, servicio, getTipoLabel(tipo), rango].filter(Boolean).join('\n');
+      return (
+        <div
+          key={`ini-${slot.id ?? idx}`}
+          className={styles.chip}
+          style={{ background: colors.bg, borderColor: colors.border, '--chip-accent': colors.accent } as CSSProperties}
+          title={detalle}
+          {...propsClick(slot, `Ver detalle: ${detalle.replace(/\n/g, ', ')}`)}
+        >
+          <span className={styles.chipNombre} style={{ color: colors.accent }}>
+            {slot.cliente}
+          </span>
+          {servicio && <span className={styles.chipServicio}>{servicio}</span>}
+        </div>
+      );
+    }),
+    ...slotsContinuacion.map((slot, idx) => {
+      const tipo = normalizarTipo(slot.tipo);
+      const colors = getTipoColor2(tipo);
+      // `hora_hasta` es el fin del bloque de 30 minutos, no el fin total de
+      // la reserva; usamos exclusivamente el campo real.
+      const horaFinReal = slot.reserva_hora_hasta || '';
+      const textoContinuacion = horaFinReal ? `Continúa hasta ${horaFinReal}` : 'Continúa en este bloque';
+      const detalle = [slot.cliente || 'Reserva en curso', extraerNombreServicio(slot.servicio), textoContinuacion]
+        .filter(Boolean)
+        .join('\n');
+      return (
+        <div
+          key={`cont-${slot.id ?? idx}`}
+          className={`${styles.chip} ${styles.chipContinuacion}`}
+          style={{ borderColor: colors.border, '--chip-accent': colors.accent } as CSSProperties}
+          title={detalle}
+          {...propsClick(slot, `Ver detalle: ${detalle.replace(/\n/g, ', ')}`)}
+        >
+          <span className={styles.chipNombre}>{slot.cliente || 'Reserva en curso'}</span>
+          {horaFinReal && <span className={styles.chipHasta}>→{horaFinReal}</span>}
+        </div>
+      );
+    }),
+  ];
+
+  const hayExceso = chips.length > LIMITE_VISIBLE;
+  const chipsVisibles = hayExceso && !expandido ? chips.slice(0, LIMITE_VISIBLE - 1) : chips;
+  const ocultos = chips.length - chipsVisibles.length;
+
+  const toggleExpandido = (e: MouseEvent) => {
+    e.stopPropagation();
+    setExpandido(v => !v);
+  };
 
   return (
     <div
@@ -92,83 +175,20 @@ export default function TimeSlotAdmin({
         {/* La rama sigue dependiendo de `slotsOcupados` (ocupación real), no
             del número de tarjetas iniciales. */}
         {slotsOcupados.length > 0 ? (
-          // Mostrar reservas ocupadas
           <div className={styles.reservationList}>
-            {Object.entries(slotsPorTipo).map(([tipo, reservas]) => {
-              const colors = getTipoColor2(tipo.toLowerCase());
-              return reservas.map((slot, idx) => {
-              const clickable = onReservaClick && slot.id != null;
-              return (
-                <div
-                  key={`${tipo}-${idx}`}
-                  className={styles.reservationCard}
-                  style={{
-                    background: colors.bg,
-                    borderColor: colors.border,
-                    cursor: clickable ? 'pointer' : undefined,
-                  }}
-                  onClick={clickable ? (e) => { e.stopPropagation(); onReservaClick!(slot); } : undefined}
-                  role={clickable ? 'button' : undefined}
-                  tabIndex={clickable ? 0 : undefined}
-                  title={clickable ? 'Ver detalle de la reserva' : undefined}
+            <div className={styles.chipList}>
+              {chipsVisibles}
+              {hayExceso && (
+                <button
+                  type="button"
+                  className={styles.chipMas}
+                  onClick={toggleExpandido}
+                  aria-expanded={expandido}
                 >
-                  <div style={{ fontSize: '0.68rem', lineHeight: '1.2' }}>
-                    {slot.cliente && (
-                      <span className={styles.reservationCliente} style={{ color: colors.accent, display: 'block' }}>
-                        {slot.cliente}
-                      </span>
-                    )}
-                    {slot.servicio && (
-                      <span className={styles.reservationServicio}>
-                        {extraerNombreServicio(slot.servicio)}
-                      </span>
-                    )}
-                    <span className={styles.reservationTipo} style={{ color: colors.accent, display: 'block' }}>
-                      {getTipoLabel(tipo.toLowerCase())}
-                    </span>
-                  </div>
-                </div>
-              );
-              });
-            })}
-            {slotsContinuacion.map((slot, idx) => {
-              const tipoRaw = slot.tipo?.toLowerCase() || 'm';
-              const tipo = tipoRaw.includes('b') ? 'b' : 'm';
-              const colors = getTipoColor2(tipo);
-              const clickable = onReservaClick && slot.id != null;
-              // `hora_hasta` es el fin del bloque de 30 minutos, no el fin
-              // total de la reserva. Para no mostrar una duración incorrecta
-              // en cada continuación, usamos exclusivamente el campo real.
-              const horaFinReal = slot.reserva_hora_hasta || '';
-              const textoContinuacion = horaFinReal
-                ? `Continúa hasta ${horaFinReal}`
-                : 'Continúa en este bloque';
-
-              return (
-                <div
-                  key={`continuacion-${tipo}-${slot.id ?? idx}`}
-                  className={`${styles.reservationCard} ${styles.reservationCardContinuation}`}
-                  style={{
-                    background: colors.bg,
-                    borderColor: colors.border,
-                    cursor: clickable ? 'pointer' : undefined,
-                  }}
-                  onClick={clickable ? (e) => { e.stopPropagation(); onReservaClick!(slot); } : undefined}
-                  role={clickable ? 'button' : undefined}
-                  tabIndex={clickable ? 0 : undefined}
-                  aria-label={clickable ? `Ver detalle de ${slot.cliente || 'reserva'}. ${textoContinuacion}` : undefined}
-                  title={clickable ? 'Ver detalle de la reserva que continúa' : undefined}
-                >
-                  <span className={styles.reservationCliente} style={{ color: colors.accent }}>
-                    {slot.cliente || 'Reserva en curso'}
-                  </span>
-                  <span className={styles.reservationContinuation}>{textoContinuacion}</span>
-                  <span className={styles.reservationTipo} style={{ color: colors.accent }}>
-                    {getTipoLabel(tipo)}
-                  </span>
-                </div>
-              );
-            })}
+                  {expandido ? 'Ver menos' : `+${ocultos} más`}
+                </button>
+              )}
+            </div>
             {hayDisponibilidad && (
               <SlotBadges mesas={mesasLibres} bicicletas={bicicletasLibres} slots={slots} />
             )}
@@ -185,15 +205,10 @@ export default function TimeSlotAdmin({
           <div className={styles.passedSlot}>
             <span className={styles.passedIcon}>—</span>
           </div>
-        ) : !esPasado ? (
+        ) : (
           // Completamente ocupado (pero no es pasado)
           <div className={styles.freeSlotWithBadges}>
             <SlotBadges mesas={mesasLibres} bicicletas={bicicletasLibres} slots={slots} />
-          </div>
-        ) : (
-          // Completamente ocupado y es pasado
-          <div className={styles.passedSlot}>
-            <span className={styles.passedIcon}>—</span>
           </div>
         )}
       </div>
