@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { absoluteUrl } from '@/lib/seo';
-import ReservasLanding from '../ReservasLanding';
+import PaginaReserva from '@/components/Landing/PaginaReserva';
 
 export const metadata: Metadata = {
   title: 'Crear reserva de tratamiento estetico',
   description:
-    'Completa el formulario para solicitar tu cita en AtrevidaFit. Puedes reservar tratamientos corporales o tratamientos faciales.',
+    'Arma tu cotizacion en AtrevidaFit: tratamiento, sucursal, dia y hora libre. Se envia por WhatsApp y el equipo te confirma.',
   alternates: {
     canonical: '/reservas/crear',
   },
@@ -26,5 +26,5 @@ export const metadata: Metadata = {
 };
 
 export default function CrearReservaPage() {
-  return <ReservasLanding initialModalOpen />;
+  return <PaginaReserva />;
 }

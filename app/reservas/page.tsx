@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
 import { absoluteUrl, siteName } from '@/lib/seo';
-import ReservasLanding from './ReservasLanding';
+import PaginaReserva from '@/components/Landing/PaginaReserva';
 
 export const metadata: Metadata = {
-  title: 'Reservas online de tratamientos esteticos',
+  title: 'Cotiza tu cita de tratamiento estetico',
   description:
-    'Reserva tratamientos corporales y faciales en AtrevidaFit Cochabamba. El equipo confirma tu horario y te orienta antes de comenzar.',
+    'Elige tratamiento, sucursal, dia y hora libre en AtrevidaFit Cochabamba y envia tu cotizacion por WhatsApp. El equipo te confirma.',
   alternates: {
     canonical: '/reservas',
   },
   openGraph: {
-    title: 'Reservas online de tratamientos esteticos | AtrevidaFit',
+    title: 'Cotiza tu cita de tratamiento estetico | AtrevidaFit',
     description:
-      'Reserva tu tratamiento estetico en Cochabamba con confirmacion del equipo AtrevidaFit.',
+      'Elige tratamiento, dia y hora libre, y envia tu cotizacion por WhatsApp al equipo de AtrevidaFit.',
     url: '/reservas',
     images: [
       {
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Reservas online de tratamientos esteticos | AtrevidaFit',
+    title: 'Cotiza tu cita de tratamiento estetico | AtrevidaFit',
     description:
-      'Agenda tu tratamiento estetico en Cochabamba con AtrevidaFit.',
+      'Elige tratamiento, dia y hora libre, y cotiza por WhatsApp con AtrevidaFit.',
     images: [absoluteUrl('/reserva.jpg')],
   },
 };
@@ -36,20 +36,12 @@ export default function ReservasPage() {
   const reservationSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: 'Reservas online de tratamientos esteticos',
+    name: 'Cotiza tu cita de tratamiento estetico',
     url: absoluteUrl('/reservas'),
     isPartOf: {
       '@type': 'WebSite',
       name: siteName,
       url: absoluteUrl('/'),
-    },
-    potentialAction: {
-      '@type': 'ReserveAction',
-      target: absoluteUrl('/reservas/crear'),
-      result: {
-        '@type': 'Reservation',
-        name: 'Reserva de cita en AtrevidaFit',
-      },
     },
   };
 
@@ -59,7 +51,7 @@ export default function ReservasPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(reservationSchema) }}
       />
-      <ReservasLanding />
+      <PaginaReserva />
     </>
   );
 }

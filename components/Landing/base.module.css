@@ -1,0 +1,107 @@
+/* Base compartida del sitio público. Los colores son los de la estrella del logo. */
+.raiz {
+  --rosa: #ec008c;
+  --rosa-claro: #ff5cb8;
+  --morado: #92278f;
+  --celeste: #14aeef;
+  --amarillo: #ffe600;
+  --naranja: #f39200;
+  --fondo: #030303;
+  --capa: #0f0c10;
+  --capa-2: #1a161c;
+  --linea: rgba(255, 240, 250, 0.13);
+  --texto: #fbf7fa;
+  --suave: #b9afb7;
+  --borde-lateral: clamp(1.25rem, 4vw, 4.5rem);
+  --salida: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--font-geist), sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.raiz :focus-visible {
+  outline: 2px solid var(--amarillo);
+  outline-offset: 3px;
+}
+
+.seccion {
+  position: relative;
+  padding: clamp(5rem, 11vw, 10rem) var(--borde-lateral);
+}
+
+.titulo {
+  font-size: clamp(2.4rem, 6.4vw, 6rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.bajada {
+  max-width: 34rem;
+  color: var(--suave);
+  font-size: clamp(1.05rem, 1.35vw, 1.25rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0.75rem 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--amarillo);
+  color: #16120a;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.3s var(--salida), box-shadow 0.4s var(--salida), transform 0.4s var(--salida);
+}
+
+.boton:hover {
+  background: #fff27a;
+  box-shadow: 0 10px 44px rgba(236, 0, 140, 0.5);
+}
+
+.boton:active {
+  transform: scale(0.97);
+}
+
+.boton svg {
+  flex: none;
+  transition: transform 0.4s var(--salida);
+}
+
+.boton:hover svg {
+  transform: translateX(3px);
+}
+
+.botonLinea {
+  composes: boton;
+  background: rgba(255, 240, 250, 0.09);
+  color: var(--texto);
+}
+
+.botonLinea:hover {
+  background: rgba(255, 240, 250, 0.18);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raiz *,
+  .raiz *::before,
+  .raiz *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

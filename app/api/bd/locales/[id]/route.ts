@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cabecerasBackend } from "@/lib/api/cabecerasBackend";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -11,7 +12,7 @@ export async function GET(
 
   const res = await fetch(url, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecerasBackend(request),
   });
 
   const data = await res.json();
@@ -28,7 +29,7 @@ export async function PATCH(
 
   const res = await fetch(url, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecerasBackend(request),
     body: JSON.stringify(body),
   });
 

@@ -1,0 +1,93 @@
+.nosotras {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(3rem, 6vw, 7rem);
+  overflow: hidden;
+}
+
+.foto {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 88vh;
+  border-radius: 2rem;
+  overflow: hidden;
+}
+
+.foto img {
+  object-fit: cover;
+  object-position: center 30%;
+}
+
+.titulo {
+  max-width: 13ch;
+  font-size: clamp(2.3rem, 5vw, 5rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.valores {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: clamp(2.5rem, 4vw, 4rem);
+}
+
+.valores dt {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.valores dd {
+  max-width: 28rem;
+  color: var(--suave);
+  font-size: 1.05rem;
+}
+
+.cifras {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 2rem;
+  padding-top: clamp(1rem, 3vw, 3rem);
+  list-style: none;
+}
+
+.cifras strong {
+  display: block;
+  font-size: clamp(3.2rem, 9.5vw, 9.5rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+
+.cifras li:first-child strong {
+  color: var(--rosa);
+}
+
+.cifras span {
+  display: block;
+  padding-top: 0.6rem;
+  color: var(--suave);
+  font-size: 1.05rem;
+}
+
+@media (max-width: 900px) {
+  .nosotras {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cifras {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cifras li:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .cifras li:first-child strong {
+    font-size: clamp(5rem, 25vw, 9rem);
+  }
+}

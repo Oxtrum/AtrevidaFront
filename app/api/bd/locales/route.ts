@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cabecerasBackend } from "@/lib/api/cabecerasBackend";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 export async function GET(request: NextRequest) {
   const url = `${BACKEND_URL}/bd/locales`;
-  const auth = request.headers.get("Authorization");
 
   const res = await fetch(url, {
     method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(auth && { Authorization: auth }),
-    },
+    headers: cabecerasBackend(request),
   });
 
   const data = await res.json();
@@ -24,7 +21,7 @@ export async function POST(request: NextRequest) {
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecerasBackend(request),
     body: JSON.stringify(body),
   });
 

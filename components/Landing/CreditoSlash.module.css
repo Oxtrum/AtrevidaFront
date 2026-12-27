@@ -1,0 +1,62 @@
+.credito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--linea);
+  color: var(--suave);
+  text-decoration: none;
+  transition: color 0.25s;
+}
+
+.credito:hover {
+  color: var(--texto);
+}
+
+.escena {
+  display: block;
+  width: 3.6rem;
+  height: 2.9rem;
+  perspective: 22rem;
+}
+
+.solido {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, -10deg)) rotateY(var(--ry, -32deg));
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.solido svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: translateZ(calc(var(--z) * 1.3px));
+  filter: brightness(0.55);
+}
+
+.solido svg[data-frente] {
+  filter: none;
+}
+
+.logo {
+  width: auto;
+  height: 1.75rem;
+}
+
+.texto {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .texto {
+    width: 100%;
+    margin: 0;
+  }
+}

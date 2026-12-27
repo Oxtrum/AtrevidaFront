@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cabecerasBackend } from "@/lib/api/cabecerasBackend";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
@@ -12,7 +13,7 @@ export async function POST(
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: cabecerasBackend(request),
     body: JSON.stringify(body),
   });
 

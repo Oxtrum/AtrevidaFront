@@ -1,0 +1,25 @@
+.franjas {
+  position: relative;
+  height: clamp(17rem, 42vw, 38rem);
+  overflow: hidden;
+  /* Continúa el resplandor de los videos: sin esto se ve un corte recto entre las dos secciones. */
+  background: radial-gradient(60rem 34rem at 30% 0%, rgba(146, 39, 143, 0.35), transparent 70%), var(--fondo);
+}
+
+.giro {
+  position: absolute;
+  inset: 24% -10%;
+  display: grid;
+  gap: clamp(0.4rem, 1vw, 0.9rem);
+  transform: rotate(-9deg);
+}
+
+.franja {
+  border-radius: 999px;
+}
+
+.franja:nth-child(1) { margin-left: 34%; }
+.franja:nth-child(2) { margin-right: 18%; }
+.franja:nth-child(3) { margin-left: 12%; }
+.franja:nth-child(4) { margin-right: 6%; }
+.franja:nth-child(5) { margin-left: 46%; }

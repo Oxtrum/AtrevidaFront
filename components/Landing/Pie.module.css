@@ -1,0 +1,41 @@
+.pie {
+  padding: clamp(2rem, 5vw, 5rem) var(--borde-lateral) 5.75rem;
+  background: var(--capa);
+  overflow: hidden;
+}
+
+.firma {
+  display: flex;
+  align-items: center;
+  gap: 0.12em;
+  font-size: 13.2vw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+.firma i {
+  font-style: normal;
+  font-weight: 300;
+}
+
+.estrella {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding: clamp(1.5rem, 3vw, 3rem) 0 1.5rem;
+  color: var(--suave);
+}
+
+.legal a {
+  color: var(--texto);
+  text-underline-offset: 0.25em;
+}

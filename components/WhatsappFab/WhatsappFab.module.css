@@ -107,3 +107,11 @@
     transform: none;
   }
 }
+
+/* En la portada y la cotización del landing taparía los botones de esa sección. */
+:global(html[data-en-portada]) .fab,
+:global(html[data-reservando]) .fab {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(1rem);
+}

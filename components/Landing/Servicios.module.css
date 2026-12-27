@@ -1,0 +1,298 @@
+.servicios {
+  position: relative;
+  z-index: 2;
+  margin-top: -2.5rem;
+  border-radius: 2.5rem 2.5rem 0 0;
+  background: var(--capa);
+}
+
+.intro {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(5rem, 11vw, 10rem) var(--borde-lateral) clamp(2rem, 4vw, 4rem);
+}
+
+.intro h2 {
+  max-width: 12ch;
+}
+
+.recorrido {
+  position: relative;
+  height: calc(100vh + var(--total) * 58vh);
+}
+
+.fijo {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 6rem);
+  height: 100vh;
+  min-height: 34rem;
+  padding: 5.5rem var(--borde-lateral) 2.5rem;
+  overflow: hidden;
+}
+
+.fijo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(50% 60% at 80% 50%, var(--color), transparent 75%);
+  opacity: 0.17;
+  transition: background 0.8s;
+}
+
+.lista {
+  position: relative;
+  list-style: none;
+}
+
+.item h3 {
+  font-size: clamp(1.7rem, min(4.3vw, 6.6vh), 4.6rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+
+.item h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6d646b;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform-origin: left center;
+  transition: color 0.45s, transform 0.7s var(--salida);
+}
+
+.item h3 button:hover {
+  color: var(--suave);
+}
+
+.item[data-activo] h3 button {
+  color: var(--texto);
+  transform: translateX(0.25em);
+}
+
+.detalle {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition: grid-template-rows 0.7s var(--salida), opacity 0.4s, visibility 0s 0.4s;
+}
+
+.detalle > div {
+  min-height: 0;
+  max-width: 30rem;
+  margin-left: clamp(0.5rem, 1.1vw, 1.15rem);
+  overflow: hidden;
+}
+
+.item[data-activo] .detalle {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transition: grid-template-rows 0.7s var(--salida), opacity 0.5s 0.15s;
+}
+
+.detalle p {
+  padding-top: 0.5rem;
+  color: var(--suave);
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+
+.detalle a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0 1rem;
+  color: var(--propio);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detalle a svg {
+  transition: transform 0.4s var(--salida);
+}
+
+.detalle a:hover svg {
+  transform: translateX(4px);
+}
+
+.fotoMovil {
+  display: none;
+}
+
+.marco {
+  position: relative;
+  height: min(100%, 48rem);
+  border-radius: 2rem;
+  overflow: hidden;
+  background: var(--capa-2);
+}
+
+.foto {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 1.05s var(--salida);
+}
+
+.foto[data-estado='activo'],
+.foto[data-estado='antes'] {
+  clip-path: inset(0);
+}
+
+.foto img {
+  object-fit: cover;
+  transform: scale(1.22);
+  transition: transform 1.5s var(--salida);
+}
+
+.foto[data-estado='activo'] img {
+  transform: none;
+}
+
+.foto[data-estado='antes'] img {
+  transform: translateY(-9%) scale(1.1);
+}
+
+.catalogo {
+  padding: clamp(5rem, 10vw, 9rem) var(--borde-lateral);
+}
+
+.catalogoTitulo {
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+  font-size: clamp(2rem, 4.2vw, 4rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.categorias {
+  columns: 3 19rem;
+  column-gap: clamp(2rem, 4vw, 4rem);
+}
+
+.categoria {
+  margin-bottom: 3rem;
+  break-inside: avoid;
+}
+
+.categoria h4 {
+  padding-bottom: 0.6rem;
+  color: var(--rosa-claro);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.categoria ul {
+  list-style: none;
+}
+
+.categoria a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--linea);
+  color: var(--texto);
+  font-size: 1.08rem;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: padding 0.4s var(--salida), color 0.25s;
+}
+
+.categoria a svg {
+  flex: none;
+  color: var(--suave);
+  transition: transform 0.5s var(--salida), color 0.25s;
+}
+
+.categoria a:hover {
+  padding-left: 0.6rem;
+  color: var(--amarillo);
+}
+
+.categoria a:hover svg {
+  color: var(--amarillo);
+  transform: rotate(90deg);
+}
+
+/* En pantallas angostas cada servicio es una tarjeta que se apila sobre la anterior. */
+@media (max-width: 900px) {
+  .recorrido {
+    height: auto;
+  }
+
+  .fijo {
+    position: static;
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding: 0 0.75rem;
+    overflow: visible;
+  }
+
+  .fijo::before,
+  .marco {
+    display: none;
+  }
+
+  .item {
+    position: sticky;
+    top: calc(4.6rem + var(--i) * 0.55rem);
+    display: grid;
+    margin-bottom: 1.5rem;
+    border-radius: 1.75rem;
+    background: var(--capa-2);
+    overflow: hidden;
+    box-shadow: 0 -1.2rem 3rem rgba(3, 3, 3, 0.55);
+  }
+
+  .fotoMovil {
+    position: relative;
+    display: block;
+    height: min(46vh, 24rem);
+  }
+
+  .fotoMovil img {
+    object-fit: cover;
+  }
+
+  .item h3 {
+    padding: 1.25rem 1.25rem 0;
+    font-size: clamp(2rem, 9vw, 3rem);
+  }
+
+  .item h3 button,
+  .item[data-activo] h3 button {
+    color: var(--texto);
+    transform: none;
+    cursor: default;
+  }
+
+  .detalle,
+  .item[data-activo] .detalle {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .detalle > div {
+    margin: 0;
+    padding: 0 1.25rem 0.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-activo] h3 button {
+    transform: none;
+  }
+}

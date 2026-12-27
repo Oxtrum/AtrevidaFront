@@ -1,0 +1,182 @@
+.portada {
+  position: relative;
+  height: 330vh;
+  height: 330lvh;
+}
+
+.fijo {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+}
+
+/* Orbes de la marca: luz rosada, morada y celeste detrás de la estrella. */
+.halos {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(42rem 34rem at 74% 34%, rgba(236, 0, 140, 0.26), transparent 70%),
+    radial-gradient(40rem 32rem at 100% 82%, rgba(20, 174, 239, 0.13), transparent 70%),
+    radial-gradient(38rem 34rem at 6% 92%, rgba(146, 39, 143, 0.28), transparent 70%);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+/* Solo se ve si el navegador no puede dibujar en 3D. */
+.respaldo {
+  position: absolute;
+  top: 12%;
+  right: 12%;
+  height: 52%;
+  visibility: hidden;
+}
+
+.respaldo:has(+ [data-listo='no']) {
+  visibility: visible;
+}
+
+.copia {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
+  align-items: end;
+  gap: 2rem clamp(2rem, 5vw, 5rem);
+  padding: 0 var(--borde-lateral) clamp(1.75rem, 4.5vh, 3.25rem);
+  pointer-events: none;
+}
+
+.copia a {
+  pointer-events: auto;
+}
+
+.titulo {
+  font-size: clamp(2.9rem, min(6.7vw, 15vh), 9rem);
+  font-weight: 600;
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+  text-shadow: 0 0 3rem rgba(3, 3, 3, 0.75);
+}
+
+.titulo span {
+  display: block;
+}
+
+.lado {
+  display: grid;
+  gap: 1.5rem;
+  padding-bottom: 0.6rem;
+}
+
+.lado p {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  text-shadow: 0 0 1.5rem #030303;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.manifiesto {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--borde-lateral);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.manifiesto p {
+  max-width: min(21ch, 100%);
+  font-size: clamp(2rem, min(5vw, 8.6vh), 5.2rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 2.5rem #030303, 0 0 1rem rgba(3, 3, 3, 0.8);
+}
+
+@media (max-width: 900px) {
+  .titulo span {
+    display: inline;
+  }
+
+  .copia {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+    padding-bottom: 1.75rem;
+  }
+
+  .titulo {
+    font-size: clamp(2.7rem, min(13.2vw, 9.5vh), 6rem);
+  }
+
+  .lado {
+    gap: 1.1rem;
+    padding: 0;
+  }
+
+  .lado p {
+    font-size: 1.02rem;
+  }
+
+  .halos {
+    background:
+      radial-gradient(26rem 24rem at 60% 28%, rgba(236, 0, 140, 0.28), transparent 70%),
+      radial-gradient(24rem 24rem at 0% 90%, rgba(146, 39, 143, 0.3), transparent 70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portada {
+    height: auto;
+  }
+
+  .fijo {
+    position: relative;
+    height: auto;
+    padding-top: 100svh;
+    overflow: visible;
+  }
+
+  .halos,
+  .canvas {
+    height: 100svh;
+    inset: 0 0 auto;
+  }
+
+  .copia {
+    inset: auto;
+    bottom: auto;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100svh;
+    align-content: end;
+  }
+
+  .manifiesto {
+    position: static;
+    padding-block: 6rem;
+    visibility: visible;
+  }
+}
